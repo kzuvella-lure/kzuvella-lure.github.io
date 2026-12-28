@@ -11,6 +11,24 @@
     const p=new Proxy({},{get:(t,k)=>k==='withSuccessHandler'?(f=>{ok=f;return p}):k==='withFailureHandler'?(f=>{no=f;return p})
       :k==='autoSignIn'?(()=>no(new Error('off'))):((...a)=>call(k,a,ok,no))});
     return p}}};
+  const script=window.google.script;
+  // "Sign in with Google": shown when the script has a GOOGLE_CLIENT_ID; the emailed link stays below it
+  let cfg=null;
+  window.lureGsi=function(){
+    const box=document.getElementById('gsi');if(!box)return;
+    const draw=()=>{if(!cfg||!cfg.gcid||!window.google.accounts)return;window.google.script=script;
+      google.accounts.id.initialize({client_id:cfg.gcid,auto_select:false,callback:c=>{
+        const m=document.querySelector('.login .msg');
+        call('googleSignIn',[c.credential],r=>{if(r&&r.ok){localStorage.setItem('lureViewerSession',r.session);load(r.session)}else if(m){m.hidden=false;m.textContent=(r&&r.msg)||'Google sign-in didn’t work.'}},
+          e=>{if(m){m.hidden=false;m.textContent=e.message}})}});
+      box.hidden=false;box.innerHTML='<div id="gsib" style="margin-top:14px"></div><p class="lead" style="margin:14px 0 6px">Or get a sign-in link by email:</p>';
+      google.accounts.id.renderButton(document.getElementById('gsib'),{theme:'outline',size:'large',text:'signin_with',width:280});
+      const lead=document.querySelector('.login > .lead');if(lead)lead.textContent='Sign in with your Google account, or with the email Lure HQ has on file.'};
+    if(cfg){if(window.google.accounts)draw();return}
+    call('signInConfig',[],c=>{cfg=c||{};if(!cfg.gcid)return;
+      const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+      s.onload=()=>{window.google.script=script;draw()};document.head.appendChild(s)},()=>{});
+  };
 })();
 </script>
 <meta charset="utf-8">
@@ -1293,12 +1311,13 @@ function show(html){$('#ptabs').innerHTML='';$('#stabs').innerHTML='';$('#app').
 function loginForm(msg){
   $('#signout').hidden=true;$('#built').textContent='';viewMenu(null);
   show(`<div class="login"><h1>Sign in</h1><p class="lead">Enter the email address Lure HQ has on file for you. We\u2019ll email you a sign-in link.</p>
-   <form id="lf"><div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div><button class="btn">Email me a link</button></form>
+   <div id="gsi" hidden></div><form id="lf"><div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div><button class="btn">Email me a link</button></form>
    ${msg?`<p class="msg" role="status">${esc(msg)}</p>`:'<p class="msg" role="status" hidden></p>'}</div>`);
   $('#lf').addEventListener('submit',e=>{e.preventDefault();const m=$('.msg'),b=$('#lf .btn');b.disabled=true;
     google.script.run.withSuccessHandler(r=>{m.hidden=false;m.textContent=r.msg;b.disabled=false})
      .withFailureHandler(()=>{m.hidden=false;m.textContent='Something went wrong. Try again in a minute.';b.disabled=false})
      .requestLink($('#em').value)});
+  if(window.lureGsi)lureGsi();
 }
 function load(s){
   google.script.run.withSuccessHandler(r=>{

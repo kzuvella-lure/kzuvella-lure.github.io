@@ -1210,26 +1210,12 @@ function psHtml(S,P){
   setTimeout(()=>{const svg=document.querySelector('#dwf');if(svg)waterfall(svg,P)},0);
   return h+adjHtml(S,P);
 }
-// owners add adjustments (saved to the Lure Profit Share sheet); everyone with the packet sees them
+// profit share adjustments: entered by HQ on the App adjustments tab of the Lure Profit Share sheet; everyone with the packet sees them
 function adjHtml(S,P){
-  const list=P.appAdj||[];if(!D.canAdjust&&!list.length)return '';
-  let h=`<h3 class="drh">Owner adjustments</h3>`;
-  h+=list.length?`<table class="fin dr"><tbody>${list.map(x=>`<tr><td>${esc(x.cat)}<br><small class="muted">${esc(x.note)} \u00b7 ${esc(x.by)}, ${new Date(x.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</small></td><td class="num ${cls(x.amount)}">${x.amount>0?'+':''}${money(x.amount,2)}</td>${D.canAdjust?`<td><button class="btn ghost" data-adjdel="${esc(x.id)}">Remove</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<p class="muted small">None yet.</p>';
-  if(P.baseFinal)h+=`<p class="small muted">Before these: adjusted EBITDA ${money(P.baseFinal[2])}. Payouts above include them.</p>`;
-  if(D.canAdjust)h+=`<form class="budf adjf" data-store="${esc(S.code)}"><div class="adjrow"><label>Category<select name="cat">${['Sales','COGS','Labor','Other expense'].map(c=>`<option>${c}</option>`).join('')}</select></label>
-    <label>Amount<input name="amt" inputmode="decimal" autocomplete="off" placeholder="e.g. 2500 or -1200"></label></div>
-    <label>Note<input name="note" maxlength="300" placeholder="What it\u2019s for"></label>
-    <p class="small muted">Positive adds to profit, negative takes away. A Sales adjustment also changes sales. Saved on the App adjustments tab of the Lure Profit Share sheet.</p>
-    <p class="msg" role="status"></p><button class="btn" type="submit">Add adjustment</button></form>`;
-  return h;
+  const list=P.appAdj||[];if(!list.length)return '';
+  return `<h3 class="drh">Adjustments</h3><table class="fin dr"><tbody>${list.map(x=>`<tr><td>${esc(x.note)}</td><td class="num ${cls(x.amount)}">${x.amount>0?'+':''}${money(x.amount,2)}</td></tr>`).join('')}</tbody></table>`+
+    (P.baseFinal?`<p class="small muted">Before these: adjusted EBITDA ${money(P.baseFinal[2])}. The numbers above include them.</p>`:'');
 }
-function adjDone(m,r){m.textContent=r.msg;if(r.ok){setTimeout(()=>{closeDrill();DS=null;load(localStorage.getItem(SK))},700)}}
-document.addEventListener('submit',e=>{const f=e.target.closest('.adjf');if(!f)return;e.preventDefault();
-  const m=f.querySelector('.msg'),b=f.querySelector('button');b.disabled=true;m.textContent='Saving\u2026';
-  budCall('addAdjustment',[DS.p,f.dataset.store,f.cat.value,f.amt.value,f.note.value]).then(r=>{adjDone(m,r);if(!r.ok)b.disabled=false}).catch(er=>{m.textContent=er.message;b.disabled=false})});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-adjdel]');if(!b)return;
-  if(!confirm('Remove this adjustment?'))return;b.disabled=true;
-  budCall('removeAdjustment',[b.dataset.adjdel]).then(r=>{if(r.ok){closeDrill();DS=null;load(localStorage.getItem(SK))}else{alert(r.msg);b.disabled=false}}).catch(er=>{alert(er.message);b.disabled=false})});
 
 /* ---------- charts, like the packets ---------- */
 const MET=[['cogsPct','Cost of goods'],['foodPct','Food cost (of food sales)'],['pourPct','Pour cost (of bar sales)'],['wagesPct','Wages (hourly + mgmt)']];

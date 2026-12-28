@@ -1152,7 +1152,10 @@ function plCard(el){
   const per=D.periods.find(p=>p.id===DS.p),draft=per.status==='draft';
   const ptabs=`<div class="seg">${D.periods.map(p=>`<button aria-pressed="${p.id===DS.p}" data-dh="p=${pid(p.id)}">${esc(p.label)}${p.status==='draft'?' <span class="tag">Draft</span>':''}</button>`).join('')}</div>`;
   const who=DS.s==='ALL'?'All stores':(D.stores.find(s=>s.code===DS.s)||{}).name||DS.s;
-  const head=t=>`<header class="dh"><div class="dht"><h2>${t} \u00b7 ${esc(per.label)}</h2>${xpBtn('pl')}</div><div class="dsegs">${ptabs}${stSeg()}</div></header>`;
+  // balance sheets and cash flows are owners only: the server leaves them out of everyone else's data
+  const hasSt=D.stores.some(S=>Object.values(S.periods||{}).some(P=>P&&(P.bs||P.cf)));
+  if(!hasSt)DS.st='pl';
+  const head=t=>`<header class="dh"><div class="dht"><h2>${t} \u00b7 ${esc(per.label)}</h2>${xpBtn('pl')}</div><div class="dsegs">${ptabs}${hasSt?stSeg():''}</div></header>`;
   XP.pl=()=>({title:`${who} ${ST_LABEL[DS.st]} ${per.label}`,sheets:tablesOf(el,`${ST_LABEL[DS.st]} ${per.label}`),el});
   if(DS.st!=='pl'){const h=head(esc(ST_LABEL[DS.st]));if(DS.s==='ALL')stmtAll(el,per,h);else{const S=D.stores.find(s=>s.code===DS.s);stmtStore(el,S,S&&S.periods[DS.p],per,h)}return}
   if(DS.s==='ALL'){

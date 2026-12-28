@@ -240,7 +240,7 @@ ul.alerts{list-style:none;padding:0;margin:6px 0 0;font-size:13px}ul.alerts li{p
 ul.alerts.cc li{line-height:1.6}
 .chip.bad{border-color:#e7a093;color:#a3341f}
 .flags{font-size:13px;margin-top:10px;line-height:1.9}
-table.dall{width:100%;font-size:14px}table.dall th,table.dall td{text-align:right;white-space:nowrap}table.dall td:first-child,table.dall th:first-child{text-align:left;min-width:0}
+table.sbs{width:100%;table-layout:fixed;border-collapse:collapse;font-size:clamp(8.5px,.82vw,13px)}table.sbs col.lbl{width:15%}table.sbs col.pc{width:3.6%}table.sbs th,table.sbs td{padding:3px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}table.sbs td:first-child{text-align:left;padding-left:4px}table.sbs th{text-align:center}table.sbs td.p{color:var(--muted,#6b7280);font-size:.88em}table.sbs .c{background:rgba(0,0,0,.035);font-weight:600}table.sbs tr.hd td{font-weight:700;padding-top:8px}table.sbs tr.fsub td{font-weight:600;border-top:1px solid rgba(0,0,0,.12)}table.sbs tr.key td{font-weight:700;border-top:1px solid rgba(0,0,0,.3)}table.sbs .nb.num{font:inherit;padding:0}table.pl tr.bud td{font-style:italic;font-size:.92em}table.sbs tr.bud td{font-style:italic;font-size:.92em}table.sbs tr.bud td:first-child{padding-left:14px}table.sbs .pos{color:var(--pos,#15803d)}table.sbs .neg{color:var(--neg,#b91c1c)}table.sbs button.sbf{font:inherit;font-weight:700;background:none;border:0;padding:0;cursor:pointer;color:inherit}table.sbs tr.sd td:first-child{padding-left:12px}.sbsbar{display:flex;justify-content:flex-end;margin-bottom:4px}.sbswrap{overflow-x:auto}table.dall{width:100%;font-size:14px}table.dall th,table.dall td{text-align:right;white-space:nowrap}table.dall td:first-child,table.dall th:first-child{text-align:left;min-width:0}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;background:none;padding:6px 12px;font:500 13px Inter,sans-serif;color:var(--mute);cursor:pointer;min-height:34px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}.seg .tag{font-size:10px;border:1px solid currentColor;border-radius:4px;padding:0 3px}
 table.pl tr[hidden]{display:none}
 .fin tr.sec{cursor:pointer}.fin tr.sec td{font-weight:600}.fin button.fold{all:unset;cursor:pointer}.fin button.fold::before{content:'▸';display:inline-block;width:1.1em;color:var(--mute)}
@@ -1163,10 +1163,8 @@ function plCard(el){
     const t=(f)=>rows.reduce((a,r)=>a+f(r.P),0),sales=t(P=>P.pl[0]),cogs=t(P=>P.pl[1]),labor=t(P=>P.pl[2]),eb=t(P=>P.pl[3]),adj=t(P=>P.final[2]);
     el.innerHTML=`${head('P&amp;L')}<p class="lead">${esc(per.range)}. From the EisnerAmper period financials${draft?'; draft, so HQ edits are still to come':''}. Tap a number for detail, a store for its page.</p>
      <div class="kpis"><div><span>Sales</span><b>${nB(sales,money(sales),'plk|sales')}</b></div><div><span>Cost of goods</span><b>${nB(cogs/sales,pct(cogs/sales),'plk|cogs')}</b></div><div><span>Labor</span><b>${nB(labor/sales,pct(labor/sales),'plk|labor')}</b></div><div><span>P&amp;L EBITDA</span><b>${nB(eb,money(eb),'plk|ebitda')}</b></div><div><span>Adjusted EBITDA</span><b>${nB(adj,money(adj),'plk|adj')}</b><small>${pct(adj/sales)} \u00b7 profit share basis</small></div></div>
-     <div class="tblwrap"><table class="fin dall"><thead><tr><th>Store</th><th>Sales</th><th>COGS %</th><th>Labor %</th><th>P&amp;L EBITDA</th><th>HQ edits</th><th>Adj. EBITDA</th><th>%</th><th>GM payout</th></tr></thead><tbody>
-     ${rows.map(({S,P})=>`<tr><td><button class="nb hdr" data-dh="s=${S.code.toLowerCase()}">${esc(S.name)}</button></td><td>${nB(P.pl[0],money(P.pl[0]),'spl|'+S.code)}</td><td>${nB(P.pl[1]/P.pl[0],pct(P.pl[1]/P.pl[0]),'sln|'+S.code+'|cogs')}</td><td>${nB(P.pl[2]/P.pl[0],pct(P.pl[2]/P.pl[0]),'sln|'+S.code+'|labor')}</td><td>${nB(P.pl[3],money(P.pl[3]),'spl|'+S.code,cls(P.pl[3]))}</td><td>${nB(P.final[2]-P.pl[3],sgn(P.final[2]-P.pl[3]),'sps|'+S.code)}</td><td>${nB(P.final[2],'<b>'+money(P.final[2])+'</b>','sps|'+S.code,cls(P.final[2]))}</td><td>${pct(P.final[3])}</td><td>${P.pay?nB(P.pay[0],money(P.pay[0]),'sps|'+S.code):'<span class="muted">\u2014</span>'}</td></tr>`).join('')}
-     </tbody></table></div>${D.allNotes&&DS.p===D.periods[0].id?`<details class="dnotes"><summary>Accountant\u2019s notes</summary><ul class="notes">${D.allNotes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`;
-    bindDrill(key=>plDrill(key),el);return;
+     ${sideBySide(rows,draft)}${D.allNotes&&DS.p===D.periods[0].id?`<details class="dnotes"><summary>Accountant\u2019s notes</summary><ul class="notes">${D.allNotes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`;
+    bindDrill(key=>plDrill(key),el);bindSbs(el);return;
   }
   const S=D.stores.find(s=>s.code===DS.s),P=S&&S.periods[DS.p];
   if(!P){el.innerHTML=`${head('P&amp;L')}<p class="lead">No financials for this period yet.</p>`;return}
@@ -1178,6 +1176,91 @@ function plCard(el){
     <div><span>Adjusted EBITDA</span><b>${nB(adj,money(adj),'ps',cls(adj))}</b><small>${pct(adjp)} \u00b7 ${P.pay?`GM earns ${money(P.pay[0],2)}`:'payouts when final'}</small></div></div>
    <div class="tblwrap dplt">${plTableC(P)}</div><div class="dfoot"><button class="btn ghost" data-dr="ps">Profit share details</button>${(P.notes||[]).length?`<button class="btn ghost" data-dr="notes">Accountant\u2019s notes (${P.notes.length})</button>`:''}</div>`;
   bindDrill(key=>plDrill(key,S,P),el);
+}
+// all stores side by side, like the Lure Ops Statement sheet: each store's $ and % in columns, Combined last.
+// Sections start folded to their totals; tap a section name to open it.
+// [label, lines (or a key), % base ('s' = total sales, or lines), 1 = total row 2 = key row, budget kind]
+const SBS=[['Sales Revenue',[
+  ['Sales, Food',['Sales, Food'],'s'],['Sales, Non Alcoholic Beverage',['Sales, Non Alcoholic Beverage'],'s'],['Sales, Liquor',['Sales, Liquor'],'s'],
+  ['Sales, Wine',['Sales, Wine'],'s'],['Sales, Beer',['Sales, Beer'],'s'],['Sales, Other',['Sales, Other'],'s']],
+  [['Total Sales Revenue',['Total Sales Revenue'],'s',1],['vs. budget','bs','s',0,1]]],
+ ['Cost of Goods',[
+  ['Food Costs',['Total Food Cost'],['Sales, Food']],['Non Alcoholic Beverage Cost',['Non Alcoholic Beverage Cost'],['Sales, Non Alcoholic Beverage']],
+  ['Liquor Cost',['Total Liquor Cost'],['Sales, Liquor']],['Wine Cost',['Wine Cost'],['Sales, Wine']],['Beer Cost',['Beer Cost'],['Sales, Beer']]],
+  [['Total Cost of Goods',['Total Cost of Goods'],'s',1],['vs. budget','bc','s',0,1],['Gross Profit',['Gross Profit'],'s',1]]],
+ ['Cost of Wages',[
+  ['BOH Labor',['Total BOH Labor'],'s'],['FOH Hourly Labor',['Total FOH Labor'],'s'],['Management Labor',['BOH Management Labor','FOH Management Labor'],'s'],
+  ['Other Payroll Costs',['Total Other Payroll Costs'],'s']],
+  [['Total Cost of Wages',['Total Cost of Wages'],'s',1],['vs. budget','bl','s',0,1],['Total Wages and Other Payroll Costs',['Total Wages and Other Payroll Costs'],'s',1],['Direct Profit',['Direct Profit'],'s',1]]],
+ ['Expenses',[
+  ['Direct Expenses',['Total Direct Expenses'],'s'],['General & Administrative Expenses',['Total General & Administrative Expenses|Total G&A Expenses'],'s'],
+  ['Occupancy Expenses',['Total Occupancy Costs'],'s']],
+  [['Total Expenses',['Total Expenses'],'s',1],['EBITDA',['from Operations'],'s',2]]],
+ ['Profit share',[['HQ edits','edits','s'],['GM payout','gm','s']],[['Adjusted EBITDA','adj','s',2]]]];
+const SBS_OPEN=new Set();
+// the labor target the morning budgets use: wages = fixed + share x sales fitted on the store's last 13 periods, at the 70th-percentile level
+function laborTarget(S,weekSales){
+  const pts=(S.trend||[]).filter(t=>t.sales>0&&t.wagesPct>0).map(t=>[t.sales/4,t.sales*t.wagesPct/4]);
+  if(pts.length<6||!(weekSales>0))return null;
+  const n=pts.length,mx=pts.reduce((a,p)=>a+p[0],0)/n,my=pts.reduce((a,p)=>a+p[1],0)/n,sxx=pts.reduce((a,p)=>a+(p[0]-mx)**2,0);
+  let v=sxx>0?pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/sxx:0.1;v=Math.min(0.3,Math.max(0.1,v));
+  const r=pts.map(p=>p[1]-v*p[0]).sort((a,b)=>a-b),fixed=r[Math.floor(0.3*(n-1))];
+  return Math.min(0.45,Math.max(0.18,(fixed+v*weekSales)/weekSales));
+}
+const lnSum=(P,names)=>{let got=false;const v=names.reduce((a,n)=>{const r=(P.lines||[]).find(l=>n.split('|').includes(l.name)&&l.cur!=null);if(r){got=true;return a+r.cur}return a},0);return got?v:null};
+// a "vs. budget" line: [over(+)/under(-) budget $, % or points, which sign is good, budget $, labor target]
+// sales: the period's weekly sales budgets (automatic ones where they exist); cost of goods: 30% of sales; wages: the labor target
+function budOf(S,P,key){const sales=P.pl[0];
+  if(key==='bs'){const b=P.budget&&P.budget.sales;return b?[sales-b,(sales-b)/b,1,b]:[null,null]}
+  if(key==='bc')return [P.pl[1]-sales*0.30,P.pl[1]/sales-0.30,-1,sales*0.30];
+  if(key==='bl'){const w=lnSum(P,['Total Cost of Wages']),b=P.budget&&P.budget.sales,t=P.budget&&P.budget.laborPct||(S&&laborTarget(S,(b||sales)/4));return w!=null&&t?[w-t*sales,w/sales-t,-1,t*sales,t]:[null,null]}
+  return [null,null]}
+const budPts=v=>v==null?'':(v>0?'+':v<0?'\u2212':'')+Math.abs(v*100).toFixed(1);
+const budAmt=v=>v==null||isNaN(v)?'—':(v>0?'+':v<0?'\u2212':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
+function sideBySide(rows,draft){
+  const ln=(P,names)=>{let got=false;const v=names.reduce((a,n)=>{const r=(P.lines||[]).find(l=>n.split('|').includes(l.name)&&l.cur!=null);if(r){got=true;return a+r.cur}return a},0);
+    if(!got&&names[0]==='Total Liquor Cost')return ln(P,['Liquor Cost','Bar Grocery Cost']);return got?v:null};
+  // each cell: [amount, its % (or points for budget lines), sign that is good (+1 higher is good, -1 lower is good)]
+  const cell=(S,P,key,base)=>{const sales=P.pl[0];
+    if(key==='edits')return [P.final[2]-P.pl[3],(P.final[2]-P.pl[3])/sales];
+    if(key==='adj')return [P.final[2],P.final[3]];
+    if(key==='gm')return [P.pay?P.pay[0]:null,null];
+    if(/^b[scl]$/.test(key))return budOf(S,P,key);
+    const v=ln(P,key),d=base==='s'?sales:ln(P,base);return [v,v!=null&&d?v/d:null]};
+  const n0=v=>v==null||isNaN(v)?'—':(v<0?'\u2212':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
+  const sg=v=>v==null||isNaN(v)?'—':(v>0?'+':v<0?'\u2212':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
+  const pts=v=>v==null?'':(v>0?'+':v<0?'\u2212':'')+Math.abs(v*100).toFixed(1)+(Math.abs(v)<5?'':'');
+  const one=names=>Array.isArray(names)&&names.length===1?names[0].split('|'):null;
+  const ncol=rows.length*2+3;let first=true;
+  const row=([label,key,base,bold,bud],sec,detail)=>{
+    let tn=0,td=0,tb=0,any=false,good=0;
+    const cells=rows.map(({S,P})=>{const [v,p,g,bv,t]=cell(S,P,key,base);
+      if(v!=null){any=true;tn+=v;td+=key==='bs'?(P.budget?P.budget.sales:0):base==='s'?P.pl[0]:(ln(P,base)||0);if(bv)tb+=bv;good=g||0}
+      const nm=one(key),r=nm&&(P.lines||[]).find(l=>nm.includes(l.name));
+      const c=bud&&v!=null&&g?(v*g>0?'pos':v*g<0?'neg':''):'';
+      const txt=bud?sg(v):(first&&v!=null?'$':'')+n0(v);
+      const amt=v==null?'<span class="muted">—</span>':r?`<button class="nb num" data-dr="ln@${S.code}|${esc(r.name)}">${txt}</button>`:!bud&&typeof key==='string'?`<button class="nb num" data-dr="sps|${S.code}">${txt}</button>`:`<span class="${c}">${txt}</span>`;
+      const pc=p==null?'':bud&&key!=='bs'?`<span title="points${t?', target '+pct(t):''}">${pts(p)}</span>`:bud?(p>0?'+':'')+pct(p):pct(p);
+      return `<td class="num">${amt}</td><td class="num p">${pc}</td>`}).join('');
+    let tp=key==='gm'||!any?null:td?tn/td:null;
+    if(bud&&key!=='bs'&&any)tp=td?(tn)/td:null; // points: the overspend over the base
+    const tc=bud&&any&&good?(tn*good>0?'pos':tn*good<0?'neg':''):'';
+    const tpc=tp==null?'':bud&&key!=='bs'?pts(tp):bud?(tp>0?'+':'')+pct(tp):pct(tp);
+    const out=`<tr class="${[bold===2?'key':bold?'fsub':'',bud?'bud':'',detail?'sd':''].join(' ')}" data-sec="${sec}"${detail&&!SBS_OPEN.has(sec)?' hidden':''}><td>${esc(label)}</td>${cells}<td class="num c"><span class="${tc}">${any?(bud?sg(tn):(first?'$':'')+n0(tn)):'—'}</span></td><td class="num p c">${tpc}</td></tr>`;
+    first=false;return out};
+  const body=SBS.map(([title,detail,totals],i)=>{const open=SBS_OPEN.has(i);
+    return `<tr class="hd"><td colspan="${ncol}"><button class="sbf" data-sbs="${i}" aria-expanded="${open}">${open?'\u25be':'\u25b8'} ${esc(title)}</button></td></tr>`+
+      detail.map(r=>row(r,i,true)).join('')+totals.map(r=>row(r,i,false)).join('')}).join('');
+  const head=`<tr class="sbh"><th></th>${rows.map(({S})=>`<th colspan="2"><button class="nb hdr" data-dh="s=${S.code.toLowerCase()}" title="${esc(S.name)}">${esc(S.code)}</button></th>`).join('')}<th colspan="2">Combined</th></tr>`;
+  return `<div class="sbswrap"><div class="sbsbar"><button class="btn ghost" data-sbsall="1">${SBS_OPEN.size===SBS.length?'Fold all':'Open all'}</button></div><table class="fin sbs"><colgroup><col class="lbl">${rows.map(()=>'<col><col class="pc">').join('')}<col><col class="pc"></colgroup><thead>${head}</thead><tbody>${body}</tbody></table></div>
+   <p class="small muted">Food, bar and wine costs are % of their own sales; everything else is % of total sales. Budgets: sales and wages from the automatic weekly budgets (the four weeks of the period added up; the labor target is the same one the morning budgets use)${rows.some(r=>r.P.budget&&r.P.budget.src==='sheet')?'; this period is from before they started, so sales use the typed weekly budgets':''}. Cost of goods 30% of sales. On the cost lines, the second number is points over (+) or under (\u2212) budget. Tap a section to open it, a store for its page, any amount for its transactions.</p>`;
+}
+function bindSbs(el){
+  const set=()=>{el.querySelectorAll('table.sbs tr.sd').forEach(tr=>tr.hidden=!SBS_OPEN.has(+tr.dataset.sec));
+    el.querySelectorAll('[data-sbs]').forEach(b=>{const o=SBS_OPEN.has(+b.dataset.sbs);b.setAttribute('aria-expanded',o);b.textContent=(o?'\u25be ':'\u25b8 ')+SBS[+b.dataset.sbs][0]});
+    const a=el.querySelector('[data-sbsall]');if(a)a.textContent=SBS_OPEN.size===SBS.length?'Fold all':'Open all'};
+  el.querySelectorAll('[data-sbs]').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.sbs;SBS_OPEN.has(i)?SBS_OPEN.delete(i):SBS_OPEN.add(i);set()}));
+  const a=el.querySelector('[data-sbsall]');if(a)a.addEventListener('click',()=>{if(SBS_OPEN.size===SBS.length)SBS_OPEN.clear();else SBS.forEach((_,i)=>SBS_OPEN.add(i));set()});
 }
 function lineOf(P,name){return (P.lines||[]).find(r=>r.name===name)}
 function plDrill(key,S,P){
@@ -1458,8 +1541,14 @@ function plRows(P,code){
   return P.lines.filter(r=>r.name!=='Revenues Over (Under) Expenses').map(r=>r.header?{h:true,name:r.name}:
     {name:r.name,tot:/^total\b/i.test(r.name),cls:keys.test(r.name)?'key':/^Total/.test(r.name)?'tot':'',
      label:`<td>${esc(plName(r.name))}</td>`,
-     cells:[`<td class="num">${nB(r.cur,money(r.cur),(code?'ln@'+code:'ln')+'|'+r.name)}</td>`,`<td class="num">${pct(r.curPct)}</td>`,lyCell(r).replace('<td class="num','<td class="num chg')]});
+     cells:[`<td class="num">${nB(r.cur,money(r.cur),(code?'ln@'+code:'ln')+'|'+r.name)}</td>`,`<td class="num">${pct(r.curPct)}</td>`,lyCell(r).replace('<td class="num','<td class="num chg')]})
+   .flatMap(row=>{const k=PL_BUD[row.name];if(!k||typeof budOf!=='function')return [row];
+     const S=(D.stores||[]).find(x=>code?x.code===code:x.periods&&x.periods[DS.p]===P),[v,p,g,,t]=budOf(S,P,k);if(v==null)return [row];
+     const c=v*g>0?'pos':v*g<0?'neg':'',lbl='vs. budget';
+     return [row,{name:'vs. budget',cls:'bud',label:`<td>${esc(lbl)}</td>`,cells:[`<td class="num ${c}">${budAmt(v)}</td>`,`<td class="num ${c}"${t?` title="target ${pct(t)}"`:''}>${k==='bs'?(p>0?'+':'')+pct(p):budPts(p)+' pts'}</td>`,'<td class="num chg"></td>']}]});
 }
+// the "vs. budget" lines under these totals (dash_view.js budOf)
+const PL_BUD={'Total Sales Revenue':'bs','Total Cost of Goods':'bc','Total Cost of Wages':'bl'};
 function plTableC(P,code){
   return `<table class="fin pl"><thead><tr><th>Line</th><th>This period</th><th>% sales</th><th class="chg">vs last year</th></tr></thead><tbody>${foldBody(plRows(P,code),4)}</tbody></table>${foldBtn}`;
 }

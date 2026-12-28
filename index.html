@@ -250,7 +250,12 @@ table.pl tr.det{display:none}table.pl.all tr.det{display:table-row}
 td.hi{font-weight:700}
 .budlink{margin-left:auto;align-self:center;font-size:14px;color:var(--ink);padding:8px 4px}
 #stabs{display:flex;flex-wrap:wrap}
-dialog#drill.wide{width:min(1180px,96vw)}dialog#drill .band{padding-block:8px}dialog#drill .band+.band{border-top:0}dialog#drill .wrap{padding:0;max-width:none}
+dialog#drill.wide{width:min(1180px,96vw)}
+dialog#tview{border:0;border-radius:12px;padding:0;width:min(1100px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}dialog#tview::backdrop{background:rgba(20,33,42,.45)}
+#tview .tbox>header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+#tview .ttl{flex:1;text-align:center}#tview .ttl h3{margin:0;font-size:18px}#tview .tnav{font-size:22px;line-height:1;padding:6px 14px}
+#tview .tbody{padding:14px 18px 18px}#tview svg.big{width:100%;display:block}.ttab th,.ttab td{white-space:nowrap;font-size:13px}.ttab td:first-child{position:sticky;left:0;background:var(--card)}
+.tcard h3 small{font-weight:400;font-size:12px}dialog#drill .band{padding-block:8px}dialog#drill .band+.band{border-top:0}dialog#drill .wrap{padding:0;max-width:none}
 .dbox header .dback{margin-right:auto}.dbox header h3{flex:1;margin:0}
 .psw svg{width:100%}
 @media(max-width:600px){.ltiles{grid-template-columns:minmax(0,1fr)}.dcard{padding:14px 12px}table.dstrip{font-size:11px}table.dstrip th,table.dstrip td{padding:4px 1px}table.dstrip td:first-child,table.dstrip th:first-child{min-width:3.6em}.kpis b{font-size:18px}table.dall .chg{display:none}}
@@ -541,22 +546,26 @@ function companyView(C,el){
    <p class="lead" style="color:#8a979c">${esc(per.range)} · QuickBooks, accrual basis. Tap any account to see its transactions.</p>
    ${seg}<div class="facts"><div>Net income<b>${money(ni[0])}</b></div><div>Prior period<b>${money(ni[1])}</b></div>
    <div>Total income<b>${money(inc[0])}</b></div><div>Total expenses<b>${money(exp[0])}</b></div></div></div></section>`;
-  const pl=`<section class="band"><div class="wrap"><h2>Profit and loss</h2><div class="tblwrap">${finTable(P.pl,P.tx,['This period','Prior period'])}</div></div></section>`;
+  const pl=`<section class="band"><div class="wrap"><h2>Profit and loss</h2><div class="tblwrap">${finTable(P.pl,P.tx,['This period','Prior period'],true)}</div></div></section>`;
   const bs=`<section class="band alt"><div class="wrap"><h2>Balance sheet</h2><div class="tblwrap">${finTable(P.bs,null,P.bs.cols.map(c=>c.replace(/\s*\(PP\)/,'')))}</div></div></section>`;
   el.innerHTML=hero+pl+bs+ft;
   el.querySelectorAll('tr.click').forEach(tr=>{const b=tr.querySelector('button.acct');
     const t=()=>toggleTx(tr,P.tx[tr.dataset.id]);tr.addEventListener('click',t);b.addEventListener('click',e=>{e.stopPropagation();t()})});
 }
-function finTable(rep,tx,cols){
+function finTable(rep,tx,cols,fold){
+  // fold: start with the main lines (top level, and group totals where accounts are grouped) and a button for every line
+  const deep=rep.rows.some(r=>r.l>=2),main=r=>r.l===0||(deep&&r.l===1&&r.k==='S');
+  const det=r=>fold&&!main(r)?' det':'';
   const rows=rep.rows.map(r=>{
     const pad=`style="padding-left:${10+Math.max(0,r.l-1)*14}px"`,v=r.v,has=v.some(x=>x!=null);
-    if(r.k==='H'&&!has)return `<tr class="hd"><td colspan="4" ${pad}>${esc(r.t)}</td></tr>`;
-    const n=tx&&r.id&&tx[r.id]?tx[r.id].length:0,rc=[r.k==='S'?(/^(Net|Gross)/.test(r.t)?'key':'fsub'):'',n?'click':''].join(' ').trim();
+    if(r.k==='H'&&!has)return `<tr class="hd${det(r)}"><td colspan="4" ${pad}>${esc(r.t)}</td></tr>`;
+    const n=tx&&r.id&&tx[r.id]?tx[r.id].length:0,rc=[r.k==='S'?(/^(Net|Gross)/.test(r.t)?'key':'fsub'):'',n?'click':'',det(r).trim()].join(' ').trim();
     const label=n?`<button class="acct" aria-expanded="false">${esc(r.t)}</button>`:esc(r.t.replace(/^Total for /,'Total '));
     const chg=v[0]!=null&&v[1]!=null?v[0]-v[1]:null;
     return `<tr${rc?` class="${rc}"`:''}${n?` data-id="${esc(r.id)}"`:''}><td ${pad}>${label}</td><td class="num">${money(v[0],2)}</td><td class="num">${money(v[1],2)}</td><td class="num chg ${cls(chg)}">${chg==null?'':sgn(chg,2)}</td></tr>`;
   }).join('');
-  return `<table class="fin"><thead><tr><th>Account</th><th>${esc(cols[0])}</th><th>${esc(cols[1])}</th><th class="chg">Change</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const more=fold&&rep.rows.some(r=>!main(r))?`<button class="btn ghost dmore" onclick="this.previousElementSibling.classList.toggle('all');this.textContent=this.previousElementSibling.classList.contains('all')?'Show main lines only':'Show every line'">Show every line</button>`:'';
+  return `<table class="fin${fold?' pl':''}"><thead><tr><th>Account</th><th>${esc(cols[0])}</th><th>${esc(cols[1])}</th><th class="chg">Change</th></tr></thead><tbody>${rows}</tbody></table>${more}`;
 }
 function toggleTx(tr,list){
   const b=tr.querySelector('button.acct'),nx=tr.nextElementSibling;
@@ -986,7 +995,7 @@ function dashRoute(hh){
   const opts=DS.stores.length>1?['ALL',...DS.stores,...DS.cos]:[];
   $('#ptabs').innerHTML='';
   $('#stabs').innerHTML=opts.map(c=>`<button aria-pressed="${c===DS.s}" data-dh="s=${c.toLowerCase()}">${c==='ALL'?'All stores':esc(OPS_NAMES[c]||CO_NAMES[c]||c)}</button>`).join('')+
-    (D.opsStores&&D.opsStores.length?`<a class="budlink" href="#bud">${D.approver?'Budget approvals':'Budget requests'}</a>`:'');
+    (D.role!=='owner'&&D.opsStores&&D.opsStores.length?`<a class="budlink" href="#bud">${D.approver?'Budget approvals':'Budget requests'}</a>`:'');
   $('#stabs').hidden=!opts.length&&!(D.opsStores&&D.opsStores.length);
   $('#built').textContent=(D.who?D.who+' · ':'')+({owner:'Owners view',hq:'HQ view',gm:(OPS_NAMES[DS.s]||'')}[D.role]||'');
   const C=(D.companies||[]).find(c=>c.code===DS.s);
@@ -999,7 +1008,8 @@ function dashRoute(hh){
       ${D.cards?'<section class="band" id="dcards"></section>':''}${foot()}`;
     plCard($('#dpl'));chartsCard($('#dch'));if(D.cards)cardsSection($('#dcards'));
   }
-  if(!(D.opsStores&&D.opsStores.length)){$('.dtop').remove();return}
+  // owners see the period P&L and charts only; budgets, labor and budget requests are for HQ and GMs
+  if(D.role==='owner'||!(D.opsStores&&D.opsStores.length)){$('.dtop')&&$('.dtop').remove();return}
   const st=DS.s==='ALL'?'all':DS.s,want=hh;
   if(!keep||prev.w!==DS.w)loadInto($('#dbud'),getWeek(st,DS.w),W=>st==='all'?budAll(W,DS.w,$('#dbud')):budCard(W,DS.w,$('#dbud')),want);
   if(!keep||prev.d!==DS.d)loadInto($('#dlab'),getWeek(st,wkOf(DS.d)),W=>st==='all'?labAll(W,DS.d,$('#dlab')):labCard(W,DS.d,$('#dlab')),want);
@@ -1245,34 +1255,122 @@ function lyCard(S,p){
   const row=([k,n])=>`<tr><td>${n}</td><td class="num">${f(k,m[k].cur)}</td><td class="num">${lyChg(m[k],k,'cur','prior',S)}</td><td class="num">${f(k,m[k].ytd)}</td><td class="num">${lyChg(m[k],k,'ytd','ytdPrior',S,perN(p))}</td></tr>`;
   return `<div class="card wide" data-dr="ch|ly" role="button" tabindex="0"><h3>${esc(S.name)} vs last year \u00b7 ${esc(p)}</h3><div class="tblwrap"><table class="fin dr"><thead><tr><th></th><th>This period</th><th>vs last year</th><th>Year to date</th><th>vs last year</th></tr></thead><tbody>${[['sales','Sales'],...MET].map(row).join('')}</tbody></table></div></div>`;
 }
+/* ---------- trends: the HQ Financial Review charts. Tap one to see it large with its numbers; arrows step through. ---------- */
+const TCOL={ty:'#ff5a3c',ly:'#9bb4bb',stack:['#2f8aa0','#e0a100','#6a4cc2','#9bb4bb']};
+const tk=v=>v==null?'—':Math.abs(v)>=1e6?'$'+(v/1e6).toFixed(2)+'m':'$'+Math.round(v/1e3)+'k';
+// one store, or all stores added together, as period arrays (this year and last)
+function tUnit(list){
+  const n=list[0].trend.length,sum=(f,i,ly)=>list.reduce((a,s)=>{const r=(ly?s.ly:s.trend)[i];return a+(r?f(r):0)},0);
+  const side=ly=>{if(ly&&list.some(s=>!(s.ly&&s.ly.length===n)))return null;
+    return [...Array(n)].map((_,i)=>{const g=k=>sum(r=>r.a?r.a[k]||0:0,i,ly),sales=sum(r=>r.sales,i,ly),fs=g('foodS'),food=g('food');
+      return {p:(ly?list[0].ly:list[0].trend)[i].p,long:ly&&list.some(s=>s.ly[i].long),sales,
+        wagesPct:sales?g('wages')/sales:null,foodPct:fs?food/fs:null,pourPct:g('barS')?g('pour')/g('barS'):null,ebitdaPct:sales?sum(r=>r.ebitda,i,ly)/sales:null,
+        foh:sales?g('foh')/sales:null,boh:sales?g('boh')/sales:null,mgr:sales?g('mgr')/sales:null,
+        fish:fs?g('fish')/fs:null,shell:fs?g('shell')/fs:null,prod:fs?g('prod')/fs:null,other:fs?(food-g('fish')-g('shell')-g('prod'))/fs:null}})};
+  const ty=side(false),ly=side(true);
+  const adj=ty.map(t=>{let a=0,s=0,dr=false,ok=true;list.forEach(o=>{const r=o.profit.find(x=>x.p===t.p);if(!r)ok=false;else{a+=r.adj;s+=r.sales;dr=dr||!!r.draft}});return ok&&s?{v:a/s,draft:dr,adj:a,sales:s}:null});
+  return {ty,ly,adj,labels:ty.map(t=>t.p)};
+}
+function tCharts(){
+  const one=DS.s!=='ALL',S=one?D.stores.find(s=>s.code===DS.s):null;
+  const U=tUnit(one?[S]:D.stores),who=one?S.name:'All Lures',L=U.labels,ly=U.ly;
+  const pair=(k,fmt,lyOk=true)=>[{name:'This year',vals:U.ty.map(t=>t[k]),color:TCOL.ty}].concat(ly?[{name:'Last year',vals:ly.map(t=>t.long?null:t[k]),color:TCOL.ly,dash:true,lab:ly.map(t=>t.p)}]:[]);
+  const longNote=ly&&ly.some(t=>t.long)?`Last year\u2019s ${ly.filter(t=>t.long).map(t=>t.p).join(', ')} closed out the 2024 year and doesn\u2019t compare with a normal four-week period, so it\u2019s left off.`:'';
+  const C=[
+    {t:'Sales',type:'line',fmt:'money',series:pair('sales'),note:longNote},
+    {t:'Total cost of wages',sub:'% of sales, hourly and managers',type:'line',fmt:'pct',series:pair('wagesPct')},
+    {t:'Wages by job',sub:'% of sales',type:'stack',fmt:'pct',series:[['foh','FOH'],['boh','BOH'],['mgr','Managers']].map(([k,n],i)=>({name:n,vals:U.ty.map(t=>t[k]),color:TCOL.stack[i]}))},
+    {t:'Food cost',sub:'% of food sales',type:'line',fmt:'pct',series:pair('foodPct')},
+    {t:'Food cost by type',sub:'% of food sales',type:'stack',fmt:'pct',series:[['fish','Seafood'],['shell','Shellfish'],['prod','Produce'],['other','Other']].map(([k,n],i)=>({name:n,vals:U.ty.map(t=>t[k]),color:TCOL.stack[i]}))},
+    {t:'Pour cost',sub:'% of bar sales',type:'line',fmt:'pct',series:pair('pourPct')},
+    {t:'EBITDA',sub:'% of sales, as the statements report it',type:'line',fmt:'pct',series:pair('ebitdaPct')},
+    {t:'Adjusted EBITDA',sub:'% of sales, for profit share',type:'bars',fmt:'pct',series:[{name:'Adjusted EBITDA',vals:U.adj.map(a=>a&&a.v),draft:U.adj.map(a=>a&&a.draft),color:TCOL.ty}],note:'This year only: last year\u2019s profit share adjustments aren\u2019t in the data.'}];
+  C.forEach(c=>{c.who=who;c.labels=L;if(!c.note&&c.series.some(s=>s.dash))c.note=longNote});
+  if(!one){ // the deck's "by store" slides, one chart each with every store
+    const by=(t,sub,fmt,f)=>({t:t+' by store',sub,type:'line',fmt,who:'All Lures',labels:L,series:D.stores.map((o,i)=>{const u=tUnit([o]);return {name:o.name,vals:f(u),color:pal[i%pal.length]}})});
+    C.splice(1,0,by('Sales','','money',u=>u.ty.map(t=>t.sales)));
+    C.splice(3,0,by('Total cost of wages','% of sales','pct',u=>u.ty.map(t=>t.wagesPct)));
+    C.splice(6,0,by('Food cost','% of food sales','pct',u=>u.ty.map(t=>t.foodPct)));
+    C.splice(9,0,by('Pour cost','% of bar sales','pct',u=>u.ty.map(t=>t.pourPct)));
+    C.push(by('Adjusted EBITDA','% of sales','pct',u=>u.adj.map(a=>a&&a.v)));
+  }
+  return C;
+}
+const tFmt=(c,v,short)=>v==null?'—':c.fmt==='money'?(short?tk(v):money(v)):pct(v,1);
+function tLatest(c){const s=c.series[0],i=s.vals.length-1;let h=`<div class="v num">${tFmt(c,s.vals[i])}<small>${esc(c.labels[i])}</small></div>`;
+  const l=c.series.find(x=>x.dash);if(l&&l.vals[i]!=null&&s.vals[i]!=null)h+=`<div class="small muted">vs last year ${tChg(c,s.vals[i],l.vals[i])}</div>`;
+  if(c.type==='stack')h=`<div class="v num">${pct(c.series.reduce((a,x)=>a+(x.vals[i]||0),0))}<small>${esc(c.labels[i])}</small></div>`;
+  if(c.series.length>2&&c.type==='line')h=`<div class="small muted">${esc(c.labels[i])}</div>`;
+  return h}
+function tChg(c,a,b){if(a==null||b==null)return '';
+  if(c.fmt==='money'){const d=b?a/b-1:null;return d==null?'':`<span class="${cls(d)}">${d>=0?'+':''}${pct(d,1)}</span>`}
+  const d=(a-b)*100,good=c.t==='EBITDA'?d>0:d<0;return `<span class="${Math.abs(d)<.05?'':good?'pos':'neg'}">${d>=0?'+':''}${d.toFixed(1)} pts</span>`}
+function tDraw(svg,c,big){
+  const draw=()=>{
+    const W=svg.clientWidth||300,H=big?Math.min(420,Math.max(260,W*.42)):150,pad={l:big?62:44,r:10,t:12,b:big?30:22},L=c.labels,n=L.length;
+    let vals=c.series.flatMap(s=>s.vals).filter(v=>v!=null);
+    if(c.type==='stack')vals=L.map((_,i)=>c.series.reduce((a,s)=>a+(s.vals[i]||0),0));
+    let lo=c.type==='line'?Math.min(...vals):Math.min(0,...vals),hi=Math.max(...vals);const m=(hi-lo)*.08||.01;if(c.type==='line')lo-=m;hi+=m;
+    const y=d3s(lo,hi,H-pad.b,pad.t),bw=(W-pad.l-pad.r)/n,x=i=>c.type==='line'?pad.l+bw/2+i*bw:pad.l+i*bw;
+    let g='';const ticks=big?5:3;for(let k=0;k<ticks;k++){const v=lo+m*(c.type==='line'?1:0)+(hi-m-(lo+m*(c.type==='line'?1:0)))*k/(ticks-1);
+      g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pad.l-6}" y="${y(v)+4}" text-anchor="end" fill="var(--mute)" font-size="${big?12:11}">${c.fmt==='money'?tk(v):pct(v,0)}</text>`}
+    const every=big?(W<520?3:W<760?2:1):0,lab=i=>big?i%every===0||i===n-1&&every===1:i===0||i===n-1;
+    L.forEach((p,i)=>{if(lab(i))g+=`<text x="${(c.type==='line'?x(i):x(i)+bw/2)}" y="${H-8}" text-anchor="${big?'middle':i?'end':'start'}" fill="var(--mute)" font-size="${big?12:11}">${esc(big?p.split(' ')[0]:p)}</text>`});
+    if(c.type==='line')c.series.forEach(s=>{let d='',pen=false;s.vals.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i)+','+y(v);pen=true});
+      g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${big?3:2.2}" ${s.dash?'stroke-dasharray="6 4"':''}/>`;
+      if(big)s.vals.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.color}"/>`})});
+    else if(c.type==='stack')L.forEach((_,i)=>{let base=0;c.series.forEach(s=>{const v=s.vals[i]||0;g+=`<rect x="${x(i)+bw*.18}" width="${bw*.64}" y="${y(base+v)}" height="${Math.max(0,y(base)-y(base+v))}" fill="${s.color}"/>`;base+=v})});
+    else {const s=c.series[0];s.vals.forEach((v,i)=>{if(v==null)return;const y0=y(0),yv=y(v);g+=`<rect x="${x(i)+bw*.18}" width="${bw*.64}" y="${Math.min(y0,yv)}" height="${Math.abs(y0-yv)}" fill="${v<0?'var(--neg)':s.color}" ${s.draft&&s.draft[i]?'fill-opacity=".45"':''}/>`});
+      g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--mute)"/>`}
+    g+=`<rect class="ov" x="${pad.l}" y="0" width="${W-pad.l-pad.r}" height="${H}" fill="transparent"/>`;
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=g;
+    const ov=svg.querySelector('.ov');
+    ov.onmousemove=e=>{const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left-pad.l)/bw)));
+      showTip(e,`<b>${esc(L[i])}</b><br>`+c.series.map(s=>`<i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${s.color};margin-right:5px"></i>${esc(s.name)}${s.lab?' ('+esc(s.lab[i])+')':''}: ${tFmt(c,s.vals[i])}`).join('<br>'))};
+    ov.onmouseleave=hideTip;
+  };
+  new ResizeObserver(draw).observe(svg);
+}
+function tLegend(c){return `<div class="legend">${c.series.map(s=>`<span><i style="background:${s.color}${s.dash?';opacity:.8':''}"></i>${esc(s.name)}</span>`).join('')}</div>`}
+function tTable(c){
+  const L=c.labels,rows=c.series.map(s=>`<tr><td>${esc(s.name)}${s.lab?` <small class="muted">${esc(s.lab[0])}\u2013${esc(s.lab.at(-1))}</small>`:''}</td>${s.vals.map(v=>`<td class="num">${tFmt(c,v)}</td>`).join('')}</tr>`);
+  if(c.type==='stack')rows.push(`<tr class="key"><td>Total</td>${L.map((_,i)=>`<td class="num">${pct(c.series.reduce((a,s)=>a+(s.vals[i]||0),0))}</td>`).join('')}</tr>`);
+  const l=c.series.find(s=>s.dash);if(l)rows.push(`<tr class="key"><td>vs last year</td>${L.map((_,i)=>`<td class="num">${tChg(c,c.series[0].vals[i],l.vals[i])||'—'}</td>`).join('')}</tr>`);
+  if(c.type==='bars'&&c.series[0].draft.some(Boolean))rows.push(`<tr><td colspan="${L.length+1}" class="small muted">Lighter bars are draft periods.</td></tr>`);
+  return `<div class="tblwrap"><table class="fin ttab"><thead><tr><th></th>${L.map(p=>`<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
+let TC=[];
 function chartsCard(el){
   const one=DS.s!=='ALL',S=one?D.stores.find(s=>s.code===DS.s):null;
   if(one&&!S){el.innerHTML='';return}
-  const own=D.mode==='store'; // a GM: own store only, against its own last year
-  const list=one?[S]:D.stores,peers=D.mode==='all'?D.stores:[];
-  const lyP=one?Object.keys(S.periods).find(p=>lyOf(S,p)&&(p===DS.p))||Object.keys(S.periods).find(p=>lyOf(S,p)):null,LY=lyP?lyOf(S,lyP):null;
-  const labels=(S||D.stores[0]).trend.map(t=>t.p);
-  let h=`<header class="dh"><h2>Trends</h2><span class="muted">Last ${labels.length} periods. Tap a chart for the numbers.</span></header><div class="mini">`;
+  const own=D.mode==='store',lyP=one?Object.keys(S.periods).find(p=>lyOf(S,p)&&(p===DS.p))||Object.keys(S.periods).find(p=>lyOf(S,p)):null;
+  TC=tCharts();
+  let h=`<header class="dh"><h2>Trends</h2><span class="muted">Last ${TC[0].labels.length} periods${one?'':', all stores'}. Tap a chart to see it larger with the numbers.</span></header><div class="mini">`;
   if(own&&lyP)h+=lyCard(S,lyP);
-  if(one)h+=`<div class="card wide" data-dr="ch|profit" role="button" tabindex="0"><h3>Adjusted EBITDA % of sales</h3><div class="v num">${pct(S.profit.at(-1).adj/S.profit.at(-1).sales)}<small>${esc(S.profit.at(-1).p)}</small></div><svg class="chart" id="dpt"></svg></div>`;
-  else h+=D.stores.map(o=>`<div class="card" data-dr="ch|profit|${o.code}" role="button" tabindex="0"><h3>${esc(o.name)}</h3><div class="v num">${pct(o.profit.at(-1).adj/o.profit.at(-1).sales)}<small>${esc(o.profit.at(-1).p)}</small></div><svg class="chart" data-pt="${o.code}"></svg></div>`).join('');
-  h+=MET.map(([k,n])=>`<div class="card" data-dr="ch|${k}" role="button" tabindex="0"><h3>${n}</h3>${one?`<div class="v num">${pct(S.trend.at(-1)[k])}<small>${esc(S.trend.at(-1).p)}</small></div>${own&&LY&&LY[k].prior!=null?`<div class="small muted">vs last year ${lyChg(LY[k],k,'cur','prior',S)}</div>`:''}`:''}<svg class="chart" data-m="${k}"></svg></div>`).join('');
-  h+=`</div><div class="legend">${one?`<span><i style="background:#ff5a3c"></i>${esc(S.name)}</span>${peers.length>1?'<span><i style="background:#9bb4bb"></i>Other Lure stores</span>':''}${own?'<span class="muted">Compared with this store\u2019s own last year</span>':''}`:D.stores.map((o,i)=>`<span><i style="background:${pal[i]}"></i>${esc(o.name)}</span>`).join('')}</div>`;
-  el.innerHTML=h;
-  const bars=(svg,o,hh)=>barsSvg(svg,o.profit.map(r=>({label:r.p.split(' ')[0],value:r.adj/r.sales,draft:r.draft,hi:r.p===DS.p,tipHtml:`<b>${esc(r.p)}${r.draft?' (draft)':''}</b><br>${money(r.adj)} on ${money(r.sales)}<br>${pct(r.adj/r.sales)}`})),{h:hh,fmt:v=>pct(v,0),rot:true});
-  if(one)bars(el.querySelector('#dpt'),S,200);else el.querySelectorAll('svg[data-pt]').forEach(svg=>bars(svg,D.stores.find(o=>o.code===svg.dataset.pt),130));
-  el.querySelectorAll('svg[data-m]').forEach(svg=>{const k=svg.dataset.m;
-    const ser=one?peers.filter(o=>o.code!==S.code).map(o=>({name:o.name,vals:o.trend.map(t=>t[k])})).concat([{name:S.name,vals:S.trend.map(t=>t[k]),hi:true}]):D.stores.map((o,i)=>({name:o.name,vals:o.trend.map(t=>t[k]),color:pal[i],hi:true}));
-    lineSvg(svg,ser,labels)});
-  bindDrill(key=>{const [,k,code]=key.split('|');
-    if(k==='ly')return [S.name+' \u00b7 vs last year',lyCard(S,lyP).replace(/ data-dr="ch\|ly" role="button" tabindex="0"/,'')+'<p class="small muted">From the EisnerAmper statements: this period against the same period last year, and year to date against last year to date. Red or green means a real change, bigger than this store\u2019s normal swings over its last 13 periods (95% confidence); plain means within normal ups and downs.</p>'];
-    if(k==='profit'){const o=code?D.stores.find(x=>x.code===code):S;
-      return [o.name+' \u00b7 adjusted EBITDA by period',`<table class="fin dr"><thead><tr><th>Period</th><th>Sales</th><th>Adj. EBITDA</th><th>%</th></tr></thead><tbody>${o.profit.slice().reverse().map(r=>`<tr${r.p===DS.p?' class="key"':''}><td>${esc(r.p)}${r.draft?' <span class="tag">Draft</span>':''}</td><td class="num">${money(r.sales)}</td><td class="num ${cls(r.adj)}">${money(r.adj)}</td><td class="num">${pct(r.adj/r.sales)}</td></tr>`).join('')}</tbody></table><p class="small muted">The GM rate caps at 10%.</p>`]}
-    const n=MET.find(m=>m[0]===k)[1],cols=one?[S,...peers.filter(o=>o.code!==S.code)]:D.stores;
-    const lyRows=own&&LY?`<tr class="key"><td>${esc(lyP)} vs last year</td><td class="num">${lyChg(LY[k],k,'cur','prior',S)}</td></tr><tr class="key"><td>Year to date</td><td class="num">${pct(LY[k].ytd)} <small>${lyChg(LY[k],k,'ytd','ytdPrior',S,perN(lyP))}</small></td></tr>`:'';
-    return [(one?S.name+' \u00b7 ':'')+n,`<div class="tblwrap"><table class="fin dr"><thead><tr><th>Period</th>${cols.map(o=>`<th>${esc(o.code)}</th>`).join('')}</tr></thead><tbody>${lyRows}${labels.slice().reverse().map((p,i)=>{const j=labels.length-1-i;return `<tr><td>${esc(p)}</td>${cols.map((o,ci)=>`<td class="num${one&&ci===0?' hi':''}">${pct((o.trend[j]||{})[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`]},el);
+  h+=TC.map((c,i)=>`<div class="card tcard" data-tc="${i}" role="button" tabindex="0"><h3>${esc(c.t)}${c.sub?` <small class="muted">${esc(c.sub)}</small>`:''}</h3>${tLatest(c)}<svg class="chart" data-tsv="${i}"></svg>${c.series.length>1&&c.series.length<5?tLegend(c):''}</div>`).join('');
+  el.innerHTML=h+'</div>';
+  el.querySelectorAll('svg[data-tsv]').forEach(svg=>tDraw(svg,TC[+svg.dataset.tsv],false));
+  el.querySelectorAll('[data-tc]').forEach(c=>c.addEventListener('click',()=>tOpen(+c.dataset.tc)));
+  bindDrill(key=>{if(key==='ch|ly')return [S.name+' \u00b7 vs last year',lyCard(S,lyP).replace(/ data-dr="ch\|ly" role="button" tabindex="0"/,'')+'<p class="small muted">From the EisnerAmper statements: this period against the same period last year, and year to date against last year to date. Red or green means a change bigger than this store\u2019s usual swings.</p>']},el);
 }
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-dr][role=button]')){e.preventDefault();e.target.click()}});
+function tOpen(i){
+  let d=$('#tview');
+  if(!d){d=document.createElement('dialog');d.id='tview';document.body.appendChild(d);
+    d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.tclose'))d.close();else if(e.target.closest('[data-tgo]'))tOpen(+e.target.closest('[data-tgo]').dataset.tgo)});
+    d.addEventListener('keydown',e=>{const k=+d.dataset.i;if(e.key==='ArrowRight'){e.preventDefault();tOpen((k+1)%TC.length)}if(e.key==='ArrowLeft'){e.preventDefault();tOpen((k-1+TC.length)%TC.length)}});
+    let sx=null;d.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+    d.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,k=+d.dataset.i;sx=null;if(Math.abs(dx)>60)tOpen(dx<0?(k+1)%TC.length:(k-1+TC.length)%TC.length)});
+    d.addEventListener('close',hideTip)}
+  const c=TC[i],n=TC.length,prev=(i-1+n)%n,next=(i+1)%n;d.dataset.i=i;
+  d.innerHTML=`<div class="tbox"><header><button class="btn ghost tnav" data-tgo="${prev}" aria-label="Previous chart">\u2039</button>
+    <div class="ttl"><h3>${esc(c.who)} \u00b7 ${esc(c.t)}</h3><span class="muted">${c.sub?esc(c.sub)+' \u00b7 ':''}${i+1} of ${n}</span></div>
+    <button class="btn ghost tnav" data-tgo="${next}" aria-label="Next chart">\u203a</button><button class="btn ghost tclose" aria-label="Close">Close</button></header>
+    <div class="tbody"><svg class="chart big"></svg>${tLegend(c)}${tTable(c)}${c.note?`<p class="small muted">${esc(c.note)}</p>`:''}
+    <p class="small muted">Use \u2190 \u2192 or swipe for the other charts.</p></div></div>`;
+  if(!d.open)d.showModal();
+  tDraw(d.querySelector('svg.big'),c,true);d.querySelector('.tclose').focus();
+}
+
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-dr][role=button],[data-tc][role=button]')){e.preventDefault();e.target.click()}});
 
 /* ---------- company card spending (owners only; the server sends it only to owners) ---------- */
 function cardsSection(el){

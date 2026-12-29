@@ -1021,13 +1021,18 @@ function dashRoute(hh){
   const C=(D.companies||[]).find(c=>c.code===DS.s);
   if(C){$('#app').innerHTML='<div id="dco"></div>'+(C.code==='MGMT'&&D.cards?'<section class="band" id="dcards"></section>':'')+foot();
     companyView(C,$('#dco'));if(C.code==='MGMT'&&D.cards)cardsSection($('#dcards'));return}
+  // owners on All stores: cash flow and profit share (left) and flagged card spending (right) above the P&L
+  const ownTop=D.role==='owner'&&DS.s==='ALL';
   const keep=prev&&prev.s===DS.s&&prev.p===DS.p&&$('#dpl');
   if(!keep){
     $('#app').innerHTML=`<section class="band dtop"><div class="wrap dgrid"><article class="dcard" id="dbud"><p class="muted">Loading budgets…</p></article><article class="dcard" id="dlab"><p class="muted">Loading labor…</p></article></div></section>
-      <section class="band"><div class="wrap" id="dpl"></div></section><section class="band"><div class="wrap" id="dch"></div></section>
-      ${D.cards?'<section class="band" id="dcards"></section>':''}${foot()}`;
-    plCard($('#dpl'));chartsCard($('#dch'));if(D.cards)cardsSection($('#dcards'));
+      <section class="band"><div class="wrap" id="dpl"></div></section>${ownTop?'':`<section class="band"><div class="wrap" id="dch"></div></section>
+      ${D.cards?'<section class="band" id="dcards"></section>':''}`}${foot()}`;
+    plCard($('#dpl'));
+    if(ownTop){$('.dtop .dgrid').innerHTML='<article class="dcard" id="dcf"></article><article class="dcard" id="dcc"></article>';cfCard($('#dcf'));ccCard($('#dcc'))}
+    else{chartsCard($('#dch'));if(D.cards)cardsSection($('#dcards'))}
   } else if(prev.st!==DS.st)plCard($('#dpl'));
+  if(ownTop)return;
   // owners see the period P&L and charts only; budgets, labor and budget requests are for HQ and GMs
   if(D.role==='owner'||!(D.opsStores&&D.opsStores.length)){$('.dtop')&&$('.dtop').remove();return}
   const st=DS.s==='ALL'?'all':DS.s,want=hh;
@@ -1473,6 +1478,21 @@ function tOpen(i){
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-dr][role=button],[data-tc][role=button]')){e.preventDefault();e.target.click()}});
 
 /* ---------- company card spending (owners only; the server sends it only to owners) ---------- */
+function ccDrill(key){
+  const K=D.cards,sp=K.spend,fl=sp.filter(r=>r.f&&r.f.length),span=`${md(K.from)} to ${md(K.to)}`;
+  const list=(rows,cols)=>`<div class="tblwrap"><table class="fin dr"><thead><tr><th>Date</th><th>Merchant</th>${cols?'<th>Category</th>':''}<th>Amount</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${md(r.d)}</td><td><button class="nb" data-dr2="cc|tx|${esc(r.id)}">${esc(r.who)}</button>${r.f&&r.f.length?' '+r.f.map(x=>`<span class="chip warn">${esc(x)}</span>`).join(''):''}</td>${cols?`<td>${esc(r.cat)}</td>`:''}<td class="num">${money(r.amt,2)}</td></tr>`).join('')}</tbody></table></div><p class="small muted">${rows.length} transactions, ${money(rows.reduce((a,r)=>a+r.amt,0),2)}.</p>`;
+  const all=[...sp,...K.credits,...K.billpays,...K.payments];
+  const [,k,v]=key.split('|');
+    if(k==='all')return ['Card charges, '+span,list(sp,true)];
+    if(k==='flag')return ['Flagged card charges',list(fl,true)];
+    if(k==='bills')return ['Vendor bills paid by card',`<p class="lead">Bills entered in QuickBooks and paid with the Chase card. These go through the normal bill approval, so they aren\u2019t flagged.</p>`+list(K.billpays,false)];
+    if(k==='pay')return ['Payments to the card',list(K.payments,false)];
+    if(k==='cat')return [v,list(sp.filter(r=>r.cat===v),false)];
+    if(k==='who')return [v,list(sp.filter(r=>r.who===v),true)];
+    if(k==='tx'){const r=all.find(x=>x.id===v);if(!r)return null;
+      return [r.who+' \u00b7 '+money(r.amt,2),`<table class="fin dr"><tbody><tr><td>Date</td><td>${longD(r.d)}</td></tr><tr><td>Card</td><td>${esc(r.card)}</td></tr><tr><td>Category</td><td>${esc(r.cat)}</td></tr><tr><td>Bank description</td><td>${esc(r.memo)}</td></tr><tr><td>Type</td><td>${esc(r.type)}</td></tr><tr><td>QuickBooks id</td><td>${esc(r.id)}</td></tr></tbody></table>${r.f&&r.f.length?`<h3 class="drh">Why it\u2019s flagged</h3><ul>${r.f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<h3 class="drh">Other charges from ${esc(r.who)}</h3>${list(sp.filter(x=>x.who===r.who&&x.id!==r.id),false)}`]}
+  return null;
+}
 function cardsSection(el){
   const K=D.cards;if(!K){el.remove();return}
   const sp=K.spend,fl=sp.filter(r=>r.f&&r.f.length),tot=sp.reduce((a,r)=>a+r.amt,0),bp=K.billpays.reduce((a,r)=>a+r.amt,0);
@@ -1492,18 +1512,94 @@ function cardsSection(el){
    <div><h3 class="drh">By category</h3><table class="fin dr">${K.cats.slice(0,10).map(([c,v])=>`<tr><td>${nB(1,esc(c),'cc|cat|'+c)}</td><td class="num">${money(v)}</td><td class="num muted">${pct(v/tot,0)}</td></tr>`).join('')}</table>
    <h3 class="drh">Top merchants</h3><table class="fin dr">${K.payees.slice(0,8).map(([p,v,n])=>`<tr><td>${nB(1,esc(p),'cc|who|'+p)}</td><td class="num">${money(v)}</td><td class="num muted">${n}\u00d7</td></tr>`).join('')}</table></div></div>
    <p class="small muted">Snapshot built ${esc(K.built.replace('T',' ').replace('Z',' UTC'))} from ${esc(K.source)}.</p></div>`;
-  const list=(rows,cols)=>`<div class="tblwrap"><table class="fin dr"><thead><tr><th>Date</th><th>Merchant</th>${cols?'<th>Category</th>':''}<th>Amount</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${md(r.d)}</td><td><button class="nb" data-dr2="cc|tx|${esc(r.id)}">${esc(r.who)}</button>${r.f&&r.f.length?' '+r.f.map(x=>`<span class="chip warn">${esc(x)}</span>`).join(''):''}</td>${cols?`<td>${esc(r.cat)}</td>`:''}<td class="num">${money(r.amt,2)}</td></tr>`).join('')}</tbody></table></div><p class="small muted">${rows.length} transactions, ${money(rows.reduce((a,r)=>a+r.amt,0),2)}.</p>`;
-  const all=[...sp,...K.credits,...K.billpays,...K.payments];
-  bindDrill(key=>{const [,k,v]=key.split('|');
-    if(k==='all')return ['Card charges, '+span,list(sp,true)];
-    if(k==='flag')return ['Flagged card charges',list(fl,true)];
-    if(k==='bills')return ['Vendor bills paid by card',`<p class="lead">Bills entered in QuickBooks and paid with the Chase card. These go through the normal bill approval, so they aren\u2019t flagged.</p>`+list(K.billpays,false)];
-    if(k==='pay')return ['Payments to the card',list(K.payments,false)];
-    if(k==='cat')return [v,list(sp.filter(r=>r.cat===v),false)];
-    if(k==='who')return [v,list(sp.filter(r=>r.who===v),true)];
-    if(k==='tx'){const r=all.find(x=>x.id===v);if(!r)return null;
-      return [r.who+' \u00b7 '+money(r.amt,2),`<table class="fin dr"><tbody><tr><td>Date</td><td>${longD(r.d)}</td></tr><tr><td>Card</td><td>${esc(r.card)}</td></tr><tr><td>Category</td><td>${esc(r.cat)}</td></tr><tr><td>Bank description</td><td>${esc(r.memo)}</td></tr><tr><td>Type</td><td>${esc(r.type)}</td></tr><tr><td>QuickBooks id</td><td>${esc(r.id)}</td></tr></tbody></table>${r.f&&r.f.length?`<h3 class="drh">Why it\u2019s flagged</h3><ul>${r.f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<h3 class="drh">Other charges from ${esc(r.who)}</h3>${list(sp.filter(x=>x.who===r.who&&x.id!==r.id),false)}`]}
-    return null},el);
+  bindDrill(ccDrill,el);
+}
+
+/* ---------- owners, All stores: cash flow and proposed profit share (left), flagged card spending (right) ---------- */
+// every entity's cash flow for the period: the stores' (from the balance sheets) and Management's and Properties' (QuickBooks)
+function cfEntities(pid){
+  const out=[];
+  D.stores.forEach(S=>{const X=(S.periods[pid]||{}).cf,g=re=>X?stVal(X,re):null;
+    out.push({code:S.code,name:S.name,kind:'s',X,op:g(/^Total operating/),inv:g(/^Total investing/),fin:g(/^Total financing/),net:g(/^Net change/),end:g(/^Cash at end/)})});
+  (D.companies||[]).forEach(C=>{const P=C.periods[pid],X=P&&P.cf,g=re=>{const r=X&&X.rows.find(x=>re.test(x.t));return r?r.v[0]:null};
+    out.push({code:C.code,name:CO_NAMES[C.code]||C.name,kind:'c',X,op:g(/^Net cash provided by operating/),inv:g(/^Net cash provided by investing/),fin:g(/^Net cash provided by financing/),net:g(/^Net cash increase/),end:g(/^Cash at end/)})});
+  return out;
+}
+// proposed profit share for a period, from the Lure Profit Share sheet's rules (Totals, Summary, Staffing tabs)
+function psPlan(pid){
+  const pnum=s=>{const m=/^P(\d+) (\d+)$/.exec(s);return m?+m[2]*100+ +m[1]:0};
+  const R=D.psRules,rows=D.stores.map(S=>({S,P:S.periods[pid]})).filter(r=>r.P);
+  const profit=rows.reduce((a,r)=>a+r.P.final[2],0),sales=rows.reduce((a,r)=>a+r.P.final[0],0),p=sales?profit/sales:0;
+  const ROLES=[['GM','General manager'],['KM','Kitchen manager'],['M','Manager'],['KS','Kitchen supervisor']];
+  // Staffing status: a period with no year is the next one from the latest period
+  const L=/^P(\d+) (\d+)$/.exec(D.periods[0].id)||[0,13,99],fill=x=>!x||/ \d+$/.test(x)?x:(n=>x+' '+(n<+L[1]?+L[2]+1:+L[2]))(+x.slice(1));
+  const on=x=>{const f=fill(x.from),t=fill(x.thru);return (!f||pnum(pid)>=pnum(f))&&(!t||pnum(pid)<=pnum(t))};
+  const count=c=>{const n={GM:0,KM:0,M:0,KS:0};(R?R.staff:[]).forEach(x=>{if(x.s===c&&on(x))n[x.r]++});return n};
+  const stores=rows.map(({S,P})=>{const [sal,,adj]=P.final,ap=sal?adj/sal:0,n=count(S.code);
+    // the sheet's payouts once a period is final; before that the same formula on the draft numbers, nothing under 1%
+    const each=P.pay&&P.status!=='draft'?P.pay.slice():ap<0.01?[0,0,0,0]:payF(adj,sal);
+    const lines=ROLES.map(([r,l],i)=>{let e=each[i];const b=R&&R.bases.find(x=>x.s===S.code&&x.r===r&&pnum(pid)<=pnum(x.thru));
+      const base=b&&b.amt>e?b:null;if(base)e=b.amt;return {r,l,n:n[r]||0,each:e,tot:e*(n[r]||0),base}});
+    return {S,ap,adj,lines,tot:lines.reduce((a,x)=>a+x.tot,0)}});
+  const floor=Math.min(0.15,Math.floor(p*100+1e-9)/100),ki=R?R.keys.findIndex(k=>Math.abs(k-floor)<1e-9):-1;
+  const hq=(R?R.people:[]).map(x=>{let sh=0;
+    if(p>=0.01){if(x.t)sh=ki>=0?x.t[ki]:0;else if(x.tm)sh=p*(ki>=0?x.tm[ki]:0);else sh=p*x.m}
+    const each=p>=0.01&&sh>0?sh*profit:0;return {n:x.n,k:x.k,sh,each,tot:each*x.k}});
+  const st=stores.reduce((a,x)=>a+x.tot,0),ht=hq.reduce((a,x)=>a+x.tot,0);
+  return {profit,sales,p,stores,hq,st,ht,tot:st+ht,ok:!!R};
+}
+const payF=(adj,sal)=>{const p=sal>0?adj/sal:0;return [[1,0.1],[0.5,0.05],[0.25,0.025],[0.25,0.025]].map(([m,c])=>adj>0?Math.round(adj*Math.min(p*m,c)*100)/100:0)};
+function cfCard(el){
+  const per=D.periods.find(p=>p.id===DS.p),draft=per.status==='draft',E=cfEntities(DS.p),have=E.filter(e=>e.net!=null);
+  const net=have.reduce((a,e)=>a+e.net,0),end=have.reduce((a,e)=>a+(e.end||0),0),PS=psPlan(DS.p),after=net-PS.tot;
+  const ptabs=`<div class="seg">${D.periods.map(p=>`<button aria-pressed="${p.id===DS.p}" data-dh="p=${pid(p.id)}">${esc(p.label)}</button>`).join('')}</div>`;
+  const miss=E.filter(e=>e.net==null).map(e=>e.name);
+  el.innerHTML=`<header class="dh"><h2>Cash flow \u00b7 ${esc(per.label)}</h2>${ptabs}</header>
+   <div class="kpis"><div><span>Net change in cash</span><b>${nB(net,money(net),'cf|all',cls(net))}</b><small>${have.length} of ${E.length} entities</small></div>
+    <div><span>Proposed profit share</span><b>${nB(PS.tot,money(PS.tot),'ps|all')}</b><small>${draft?'on the draft numbers':'this period'}</small></div>
+    <div><span>Cash after profit share</span><b class="${cls(after)}">${nB(after,money(after),'cf|all',cls(after))}</b><small>cash at end ${money(end)}</small></div></div>
+   <table class="fin dr"><thead><tr><th>Entity</th><th>Net change</th><th>Cash at end</th></tr></thead><tbody>
+   ${E.map(e=>`<tr><td>${e.X?`<button class="nb" data-dr="cf|e|${e.code}">${esc(e.name)}</button>`:esc(e.name)}</td><td class="num ${cls(e.net)}">${e.net==null?'\u2014':nB(e.net,money(e.net),'cf|e|'+e.code,cls(e.net))}</td><td class="num">${e.end==null?'\u2014':money(e.end)}</td></tr>`).join('')}
+   <tr class="key"><td>${nB(1,'All entities','cf|all')}</td><td class="num ${cls(net)}">${money(net)}</td><td class="num">${money(end)}</td></tr></tbody></table>
+   <h3 class="drh">Proposed profit share</h3><table class="fin dr"><tbody>
+    <tr><td>${nB(1,'Store managers','ps|stores')}</td><td class="num">${nB(PS.st,money(PS.st),'ps|stores')}</td></tr>
+    ${PS.hq.map((x,i)=>`<tr><td>${nB(1,esc(x.n)+(x.k>1?` \u00d7 ${x.k}`:''),'ps|hq|'+i)}</td><td class="num">${money(x.tot)}</td></tr>`).join('')}
+    <tr class="key"><td>${nB(1,'Total','ps|all')}</td><td class="num">${money(PS.tot)}</td></tr></tbody></table>
+   <p class="small muted">${miss.length?`No cash flow for ${esc(miss.join(', '))} in ${esc(per.label)} yet: a store\u2019s needs the balance sheet from the period before. `:''}Profit share follows the Lure Profit Share sheet: store roles from the Staffing tab, HQ and family from the Totals tab, on ${money(PS.profit)} adjusted EBITDA (${pct(PS.p,1)}). Nothing is paid under 1%.${PS.ok?'':' The sheet couldn\u2019t be read, so only store payouts are shown.'}</p>`;
+  bindDrill(key=>cfDrill(key,E,PS,per),el);
+}
+function cfDrill(key,E,PS,per){
+  const [,k,v]=key.split('|');
+  const row=e=>`<tr><td>${e.X?`<button class="nb" data-dr2="cf|e|${e.code}">${esc(e.name)}</button>`:esc(e.name)}</td>${['op','inv','fin','net','end'].map(f=>`<td class="num ${f==='end'?'':cls(e[f])}">${e[f]==null?'\u2014':money(e[f])}</td>`).join('')}</tr>`;
+  if(key==='cf|all'){const h=E.filter(e=>e.net!=null),t=f=>h.reduce((a,e)=>a+(e[f]||0),0),after=t('net')-PS.tot;
+    return ['Cash flow, every entity \u00b7 '+per.label,`<p class="lead">${esc(per.range)}. Stores: worked out from the balance sheets (indirect method). Management and Properties: QuickBooks Statement of Cash Flows. Tap an entity for its statement.</p>
+     <div class="tblwrap"><table class="fin dall"><thead><tr><th>Entity</th><th>Operating</th><th>Investing</th><th>Financing</th><th>Net change</th><th>Cash at end</th></tr></thead><tbody>${E.map(row).join('')}
+     <tr class="key"><td>All entities</td>${['op','inv','fin','net','end'].map(f=>`<td class="num">${money(t(f))}</td>`).join('')}</tr>
+     <tr><td><button class="nb" data-dr2="ps|all">Proposed profit share</button></td><td></td><td></td><td></td><td class="num neg">${money(-PS.tot)}</td><td></td></tr>
+     <tr class="key"><td>After profit share</td><td></td><td></td><td></td><td class="num ${cls(after)}">${money(after)}</td><td></td></tr></tbody></table></div>`,true]}
+  if(k==='e'){const e=E.find(x=>x.code===v);if(!e||!e.X)return null;
+    return [e.name+' cash flow \u00b7 '+per.label,e.kind==='s'?`<p class="lead">${esc(CF_NOTE)} Tap a category to open it.</p><div class="tblwrap">${stmtTable(e.X,false)}</div>`
+      :`<p class="lead">QuickBooks Statement of Cash Flows for ${esc(per.range)}. Tap a category to open it.</p><div class="tblwrap">${finTable(e.X,null,e.X.cols)}</div>`,true]}
+  if(key==='ps|all')return ['Proposed profit share \u00b7 '+per.label,`<p class="lead">On ${money(PS.profit)} adjusted EBITDA, ${pct(PS.p,1)} of ${money(PS.sales)} sales.${per.status==='draft'?' Draft numbers: these move when HQ finalizes the period.':''}</p>
+    <table class="fin dr"><tbody><tr><td><button class="nb" data-dr2="ps|stores">Store managers</button></td><td class="num">${money(PS.st,2)}</td></tr>${PS.hq.map((x,i)=>`<tr><td><button class="nb" data-dr2="ps|hq|${i}">${esc(x.n)}${x.k>1?` \u00d7 ${x.k}`:''}</button></td><td class="num">${money(x.tot,2)}</td></tr>`).join('')}<tr class="key"><td>Total</td><td class="num">${money(PS.tot,2)}</td></tr></tbody></table>`];
+  if(key==='ps|stores')return ['Store manager profit share \u00b7 '+per.label,`<p class="lead">Each role\u2019s payout from the store\u2019s adjusted EBITDA, times the people in that role on the Staffing tab. Nothing is paid under 1%.</p>
+    <div class="tblwrap"><table class="fin dall"><thead><tr><th>Store</th><th>Adj. EBITDA</th><th>GM</th><th>KM</th><th>Managers</th><th>KS</th><th>Total</th></tr></thead><tbody>${PS.stores.map(x=>`<tr><td><button class="nb" data-dr2="ps|s|${x.S.code}">${esc(x.S.name)}</button></td><td class="num">${pct(x.ap,1)}</td>${x.lines.map(l=>`<td class="num">${l.n?money(l.tot)+` <span class="muted">(${l.n})</span>`:'\u2014'}</td>`).join('')}<td class="num">${money(x.tot)}</td></tr>`).join('')}
+    <tr class="key"><td>All stores</td><td></td>${[0,1,2,3].map(i=>`<td class="num">${money(PS.stores.reduce((a,x)=>a+x.lines[i].tot,0))}</td>`).join('')}<td class="num">${money(PS.st)}</td></tr></tbody></table></div>`,true];
+  if(k==='s'){const x=PS.stores.find(y=>y.S.code===v);if(!x)return null;
+    return [x.S.name+' profit share \u00b7 '+per.label,`<p class="lead">${money(x.adj)} adjusted EBITDA, ${pct(x.ap,1)} of sales.</p><table class="fin dr"><thead><tr><th>Role</th><th>People</th><th>Each</th><th>Total</th></tr></thead><tbody>${x.lines.map(l=>`<tr><td>${l.l}${l.base?` <span class="chip">base ${money(l.base.amt,2)} through ${esc(l.base.thru)}</span>`:''}</td><td class="num">${l.n}</td><td class="num">${money(l.each,2)}</td><td class="num">${money(l.tot,2)}</td></tr>`).join('')}<tr class="key"><td>Total</td><td></td><td></td><td class="num">${money(x.tot,2)}</td></tr></tbody></table>`]}
+  if(k==='hq'){const x=PS.hq[+v];if(!x)return null;
+    return [x.n+' \u00b7 '+per.label,`<table class="fin dr"><tbody><tr><td>Share of company profit</td><td class="num">${pct(x.sh,2)}</td></tr><tr><td>Company adjusted EBITDA</td><td class="num">${money(PS.profit)} (${pct(PS.p,1)})</td></tr><tr><td>Each</td><td class="num">${money(x.each,2)}</td></tr>${x.k>1?`<tr><td>People</td><td class="num">${x.k}</td></tr>`:''}<tr class="key"><td>Total</td><td class="num">${money(x.tot,2)}</td></tr></tbody></table><p class="small muted">From the Totals tab of the Lure Profit Share sheet.</p>`]}
+  return null;
+}
+function ccCard(el){
+  const K=D.cards;if(!K){el.innerHTML='<header class="dh"><h2>Company card spending</h2></header><p class="lead">No card snapshot yet.</p>';return}
+  const sp=K.spend,fl=sp.filter(r=>r.f&&r.f.length),tot=sp.reduce((a,r)=>a+r.amt,0),ft=fl.reduce((a,r)=>a+r.amt,0);
+  el.innerHTML=`<header class="dh"><h2>Company card spending</h2><span class="muted">${md(K.from)} to ${md(K.to)}</span></header>
+   <div class="kpis"><div><span>Flagged</span><b>${nB(fl.length,String(fl.length),'cc|flag',fl.length?'neg':'')}</b><small>${money(ft)}</small></div>
+    <div><span>Card charges</span><b>${nB(tot,money(tot),'cc|all')}</b><small>${sp.length} charges</small></div></div>
+   <ul class="alerts cc">${fl.slice(0,10).map(r=>`<li><button class="nb" data-dr="cc|tx|${esc(r.id)}">${esc(r.who)}</button> <span class="num">${money(r.amt,2)}</span> <span class="muted">${md(r.d)} \u00b7 ${esc(r.cat)}</span><br>${r.f.map(x=>`<span class="chip warn">${esc(x)}</span>`).join('')}</li>`).join('')}${fl.length>10?`<li><button class="nb" data-dr="cc|flag">All ${fl.length} flagged</button></li>`:''}${fl.length?'':'<li>Nothing flagged.</li>'}</ul>
+   <p class="small muted">Management cards, from QuickBooks. Flags mark things worth a look, not problems. The full breakdown is on the Management tab.</p>`;
+  bindDrill(ccDrill,el);
 }
 /* ---------- statements: P&L / balance sheet / cash flow, with categories that fold open and closed ---------- */
 // A heading opens a category; the "Total ..." line that matches it closes it. Closed, the heading shows the total.

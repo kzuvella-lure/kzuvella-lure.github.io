@@ -1726,14 +1726,26 @@ function loginForm(msg){
      .requestLink($('#em').value)});
   if(window.lureGsi)lureGsi();
 }
+// the last answer is kept on this device so the page opens at once; fresh data replaces it a moment later
+const DK='lureViewerData';
+function dropCache(){try{localStorage.removeItem(DK)}catch(e){}}
+function apply(r,again){
+  if(again){DS=null;if(typeof OC==='object')Object.keys(OC).forEach(k=>delete OC[k])}
+  D=JSON.parse(r.data);D.role=r.role;D.who=r.name||r.email;D.approver=!!r.approver;
+  $('#signout').hidden=false;viewMenu(r.view);
+  if(!started){started=true;addEventListener('hashchange',route)}
+  route();
+}
 function load(s){
+  let c=null;try{c=JSON.parse(localStorage.getItem(DK)||'null')}catch(e){}
+  if(c&&c.s!==s)c=null;
+  if(c&&c.r){try{apply(c.r)}catch(e){c=null}}
   google.script.run.withSuccessHandler(r=>{
-    if(!r.ok){localStorage.removeItem(SK);return tryAuto(r.msg)}
-    D=JSON.parse(r.data);D.role=r.role;D.who=r.name||r.email;D.approver=!!r.approver;
-    $('#signout').hidden=false;viewMenu(r.view);
-    if(!started){started=true;addEventListener('hashchange',route)}
-    route();
-  }).withFailureHandler(e=>show('<p id="load">Could not load the financials ('+esc(e.message)+'). Refresh to try again.</p>')).getData(s);
+    if(!r.ok){localStorage.removeItem(SK);dropCache();return tryAuto(r.msg)}
+    const same=c&&c.r&&c.r.data===r.data&&c.r.role===r.role&&JSON.stringify(c.r.view)===JSON.stringify(r.view);
+    if(!same)apply(r,!!c);
+    try{localStorage.setItem(DK,JSON.stringify({s:s,r:r}))}catch(e){dropCache()}
+  }).withFailureHandler(e=>{if(!c)show('<p id="load">Could not load the financials ('+esc(e.message)+'). Refresh to try again.</p>')}).getData(s);
 }
 // owners: see the app exactly as HQ or a store's GM sees it (changes are off while previewing)
 function viewMenu(v){
@@ -1748,7 +1760,7 @@ function viewMenu(v){
   else if(bn)bn.remove();
 }
 function switchView(val){
-  const [role,store]=val.split(':'),s=localStorage.getItem(SK);$('#viewas').disabled=true;
+  const [role,store]=val.split(':'),s=localStorage.getItem(SK);$('#viewas').disabled=true;dropCache();
   google.script.run.withSuccessHandler(r=>{$('#viewas').disabled=false;if(!r.ok)return alert(r.msg);
     DS=null;if(typeof OC==='object')Object.keys(OC).forEach(k=>delete OC[k]);closeDrill&&closeDrill();
     if(location.hash&&location.hash!=='#')history.replaceState(null,'',location.pathname+location.search);show('<p id="load">Loading\u2026</p>');load(s)})
@@ -1762,7 +1774,7 @@ function tryAuto(msg){
   google.script.run.withSuccessHandler(r=>{if(r.ok){localStorage.setItem(SK,r.session);load(r.session)}else loginForm(r.msg||msg)})
    .withFailureHandler(()=>loginForm(msg)).autoSignIn();
 }
-$('#signout').addEventListener('click',()=>{const s=localStorage.getItem(SK);localStorage.removeItem(SK);if(s)google.script.run.signOut(s);D=null;autoTried=true;loginForm('You\u2019re signed out.')});
+$('#signout').addEventListener('click',()=>{const s=localStorage.getItem(SK);localStorage.removeItem(SK);dropCache();if(s)google.script.run.signOut(s);D=null;autoTried=true;loginForm('You\u2019re signed out.')});
 const lt=$('#lt').dataset.t;
 if(lt){google.script.run.withSuccessHandler(r=>{if(r.ok){localStorage.setItem(SK,r.session);load(r.session)}else{const s=localStorage.getItem(SK);s?load(s):loginForm(r.msg)}})
   .withFailureHandler(()=>loginForm('That link didn\u2019t work. Request a new one.')).redeem(lt)}

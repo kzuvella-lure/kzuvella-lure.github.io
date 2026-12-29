@@ -1077,6 +1077,8 @@ function howDrill(W,wk){
   let h=`<h3 class="drh">Sales: ${money(B.weekBase!=null?B.weekBase:B.weekSales)}</h3>`;
   h+=A.growth!=null?`<p>Each day is last year\u2019s same weekday (364 days earlier) \u00d7 <b>${A.growth>=1?'+':''}${((A.growth-1)*100).toFixed(1)}%</b>, this store\u2019s growth over the last 8 weeks against the same days last year (${A.pairs} matching days; closures and holidays left out).</p>`
     :`<p>Not enough last-year sales yet, so each day is this store\u2019s average for that weekday over the last 4 weeks.</p>`;
+  if(A.twoYears)h+=`<p>The week blends <b>2/3 last year\u2019s days \u00d7 growth</b> with <b>1/3 two years ago\u2019s days \u00d7 their growth</b>.</p>`;
+  if(A.split)h+=`<p>Ordinary days then share the week by weekday: ${A.split==='all'?'<b>30% last year\u2019s pattern, 20% two years ago\u2019s and 50% the last 8 weeks\u2019</b>':'the patterns loaded so far (last year, two years ago, last 8 weeks: 30/20/50)'}. Holidays and closures keep their own numbers. This mix was the closest when backtested on every week since late 2024.</p>`;
   h+=(A.notes||[]).length?`<p>Adjusted:</p><ul>${A.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<p>No holidays or closures to adjust this week.</p>';
   h+=`<p class="small muted">${A.locked?'This week has started, so its budget is locked.':'Updated every morning until the week starts, then locked.'} Rounded to $100.</p>`;
   h+=`<h3 class="drh">Labor target: ${pct(B.laborPct)}</h3>`;

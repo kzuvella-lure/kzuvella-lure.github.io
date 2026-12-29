@@ -223,7 +223,7 @@ table.dr{width:100%}table.dr td:first-child{min-width:0}
 @media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}}
 .dcard{border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-height:200px}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-bottom:6px}.dh h2{margin:0}
-.dnav{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.dnav .btn{min-height:32px;padding:2px 10px}
+.dnav{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.dnav .btn{min-height:32px;padding:2px 10px}.wpick input{min-height:32px;font:inherit;font-size:13px;padding:2px 6px;border:1px solid var(--line,#d6d3cc);border-radius:8px;background:transparent;color:inherit}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px 16px;margin:12px 0}
 .kpis div{font-size:13px;color:var(--mute)}.kpis span{display:block}.kpis b{display:block;font:600 21px Inter,sans-serif;color:var(--ink);margin:2px 0}.kpis small{display:block;font-size:12px}
 .kpis b .nb{border-bottom-width:2px}
@@ -614,7 +614,7 @@ const hrs=v=>v==null?'—':(Math.round(v*100)/100).toFixed(2);
 const sumO=o=>Object.values(o||{}).reduce((a,v)=>a+(+v||0),0);
 const daySales=(day,line)=>!day||!day.s?null:line?((day.s.L||{})[line]||0)+((day.s.D||{})[line]||0):sumO(day.s.L)+sumO(day.s.D);
 // labor $ and hours; whole-store and management totals include the salaried management estimate (day.sal, no hours)
-const labTot=(day,g)=>{if(!day)return null;const sal=(!g||g==='MGMT')&&day.sal?day.sal:0;
+const labTot=(day,g)=>{if(!day)return null;if(day.old)return g||day.hl==null?null:[day.hl,null];const sal=(!g||g==='MGMT')&&day.sal?day.sal:0;
   if(day.lab){const r=g?day.lab[g]:['FOH','BOH','MGMT'].reduce((a,k)=>[a[0]+day.lab[k][0],a[1]+day.lab[k][1]],[0,0]);return [r[0]+sal,r[1]]}
   if(!day.pu)return null;const r=[sal,0];day.pu.forEach(p=>{if(!g||p[3]===g){r[0]+=p[8];r[1]+=p[7]}});return r};
 const nB=(v,txt,key,c='')=>v==null||isNaN(v)?'<span class="muted">—</span>':`<button class="nb num ${c}" data-dr="${esc(key)}">${txt}</button>`;
@@ -1043,7 +1043,8 @@ const meter=(v,b,hiBad)=>{if(v==null||!b)return '';const r=Math.max(0,Math.min(1
 
 /* ---------- budgets for the week, one store ---------- */
 function budCard(W,wk,el){
-  const days=[...Array(7)].map((_,i)=>addD(wk,i)),nav=arrows('Week of '+md(wk),'w='+ymd(addD(wk,-7)),'w='+ymd(addD(wk,7)),wk!==wkOf(todayLA())?`<button class="btn ghost" data-dh="w=${ymd(wkOf(todayLA()))}">This week</button>`:'');
+  const days=[...Array(7)].map((_,i)=>addD(wk,i)),nav=arrows('Week of '+md(wk),'w='+ymd(addD(wk,-7)),'w='+ymd(addD(wk,7)),weekPick(wk)+(wk!==wkOf(todayLA())?`<button class="btn ghost" data-dh="w=${ymd(wkOf(todayLA()))}">This week</button>`:''));
+  setTimeout(()=>bindWeekPick(el),0);
   if(!W){el.innerHTML=`<header class="dh"><h2>Budgets</h2>${nav}</header><p class="lead">No Toast or 7shifts data for this store yet.</p>`;return}
   const B=W.budget||{},dd=days.map(d=>W.days[d]||null);
   const sal=x=>daySales(x),lab=x=>{const r=labTot(x);return r?r[0]:null};
@@ -1062,14 +1063,14 @@ function budCard(W,wk,el){
     <tr><td>Budget</td>${dd.map((x,i)=>{const dp=(B.dayPending||{})[days[i]],dov=(B.dayOver||{})[days[i]];return `<td>${nB(x&&x.b,kfmt(x&&x.b),'bud|'+days[i],dov?'':'muted')}${dov?'<small class="chip ok" title="Changed from '+money(dov.usual)+'">changed</small>':''}${dp?'<small class="chip warn" title="Waiting: '+money(dp.amount)+'">'+kfmt(dp.amount)+'?</small>':''}${B.canRequest&&days[i]>=todayLA()?`<button class="bchg" data-bday="${days[i]}" title="Ask to change ${DOW[i]}\u2019s budget" aria-label="Ask to change ${DOW[i]}\u2019s budget">change</button>`:''}</td>`}).join('')}</tr>
     <tr><td>Labor %</td>${dd.map((x,i)=>{const v=sal(x)&&lab(x)!=null?lab(x)/sal(x):null,t=(x&&x.lb)||B.laborPct;return `<td>${nB(v,pct(v,0),'lpct|'+days[i],v!=null&&t?(v>t?'neg':'pos'):'')}</td>`}).join('')}</tr>
    </tbody></table></div>`;
-  const pu=Object.entries(B.purch||{});
+  const pu=Object.entries(B.purch||{}).filter(([,v])=>v!=null);
   if(pu.length)h+=`<div class="purch"><span class="muted">Purchasing budgets${B.scaled?' (scaled to the sales budget)':''}</span>${pu.map(([k,v])=>`<span>${esc(k)} ${nB(v,money(v),'pur:'+k+'|wk')}</span>`).join('')}</div>`;
-  h+=budBox(B,wk)+`<div class="dfoot"><button class="btn ghost" data-full="ops">Full week statement</button></div>`;
+  if(W.old)h+=`<p class="small muted">An older week: sales and labor $ come from the saved daily history. Labor by group, BOH hours and the day-by-day detail are kept for the last ${75} days only.${B.laborPct?'':' Labor % targets started with the automatic budgets in December 2026.'}</p>`;
+  h+=budBox(B,wk);
   el.innerHTML=h;
   bindDrill(key=>key==='how|wk'?howDrill(W,wk):storeDrill(W,days,key),el,W);
   const rb=el.querySelector('#budask');if(rb)rb.addEventListener('click',()=>budForm(W,wk));
   el.querySelectorAll('[data-bday]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();budForm(W,wk,b.dataset.bday)}));
-  el.querySelector('[data-full]').addEventListener('click',()=>{const bd=openDrill((W.name||OPS_NAMES[DS.s])+' \u00b7 week of '+md(wk),'',true);opsStoreView(W,wk,bd)});
 }
 // how the automatic budget was set, in plain words
 function howDrill(W,wk){
@@ -1088,6 +1089,9 @@ function howDrill(W,wk){
   if(B.sheetLaborPct)h+=`<p class="small muted">For comparison, the old typed labor budget was ${pct(B.sheetLaborPct)}.</p>`;
   return [name+' \u00b7 how this week\u2019s budget was set',h];
 }
+// pick any week: a date box that jumps to the week (Monday) holding the chosen day
+const weekPick=wk=>`<label class="wpick" title="Go to any week"><span class="sr">Go to week</span><input type="date" value="${wk}" max="${addD(wkOf(todayLA()),20)}" min="2023-10-23"></label>`;
+function bindWeekPick(el){const i=el.querySelector('.wpick input');if(!i||i._b)return;i._b=1;i.addEventListener('change',()=>{if(!i.value)return;const w=wkOf(i.value);if(w!==DS.w)location.hash=dashHash({w})})}
 const kfmt=v=>v==null||isNaN(v)?'—':Math.abs(v)>=1000?'$'+(v/1000).toFixed(1)+'k':money(v);
 
 /* ---------- labor for the day, one store ---------- */
@@ -1127,7 +1131,8 @@ function printCards(W,date){
 /* ---------- all stores ---------- */
 function budAll(A,wk,el){
   const days=[...Array(7)].map((_,i)=>addD(wk,i)),S=A.filter(s=>!s.missing);
-  const nav=arrows('Week of '+md(wk),'w='+ymd(addD(wk,-7)),'w='+ymd(addD(wk,7)),wk!==wkOf(todayLA())?`<button class="btn ghost" data-dh="w=${ymd(wkOf(todayLA()))}">This week</button>`:'');
+  const nav=arrows('Week of '+md(wk),'w='+ymd(addD(wk,-7)),'w='+ymd(addD(wk,7)),weekPick(wk)+(wk!==wkOf(todayLA())?`<button class="btn ghost" data-dh="w=${ymd(wkOf(todayLA()))}">This week</button>`:''));
+  setTimeout(()=>bindWeekPick(el),0);
   const sum=(s,fn)=>days.reduce((a,d)=>{const x=s.days[d];const v=x?fn(x):null;return v==null?a:a+v},0);
   const sal=x=>daySales(x),bud=x=>sal(x)!=null&&x.b!=null?x.b:null,lab=x=>{const r=labTot(x);return r?r[0]:null};
   const rows=S.map(s=>({s,sl:sum(s,sal),b:sum(s,bud),l:sum(s,x=>sal(x)!=null?lab(x):null),bp:s.budget&&s.budget.laborPct}));
@@ -1138,9 +1143,8 @@ function budAll(A,wk,el){
    <table class="fin dall"><thead><tr><th>Store</th><th>Sales</th><th>vs budget</th><th>Labor %</th><th>Budget</th></tr></thead><tbody>
    ${rows.map(r=>{const lp=r.sl?r.l/r.sl:null;return `<tr><td><button class="nb hdr" data-dh="s=${r.s.store.toLowerCase()}">${esc(OPS_NAMES[r.s.store])}</button></td><td>${nB(r.sl||null,money(r.sl),'tot|'+r.s.store)}</td><td>${r.sl?nB(r.sl-r.b,sgn(Math.round(r.sl-r.b)),'vbud|'+r.s.store,cls(r.sl-r.b)):'—'}</td><td>${nB(lp,pct(lp),'lpct|'+r.s.store,lp!=null&&r.bp?(lp>r.bp?'neg':'pos'):'')}</td><td class="muted">${pct(r.bp)}</td></tr>`}).join('')}
    </tbody></table>${A.some(s=>s.missing)?`<p class="small muted">Not connected yet: ${A.filter(s=>s.missing).map(s=>OPS_NAMES[s.store]).join(', ')}.</p>`:''}
-   <div class="dfoot"><button class="btn ghost" data-full="ops">Full week statement</button></div>`;
+`;
   bindDrill(key=>allDrill(A,wk,key),el);
-  el.querySelector('[data-full]').addEventListener('click',()=>{const bd=openDrill('All stores \u00b7 week of '+md(wk),'',true);opsAllView(A,wk,bd)});
 }
 function labAll(A,date,el){
   const nav=arrows(longD(date).replace(/, \d{4}$/,''),'d='+ymd(addD(date,-1)),'d='+ymd(addD(date,1)),date!==todayLA()?`<button class="btn ghost" data-dh="d=${ymd(todayLA())}&w=${ymd(wkOf(todayLA()))}">Today</button>`:'');

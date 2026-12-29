@@ -698,17 +698,19 @@ function opsStoreView(W,wk,el){
   h+=`<tr class="hd"><td colspan="9">Labor (Toast punches)</td></tr>`;
   ['BOH','FOH','MGMT'].forEach(g=>{h+=row(GRP[g],x=>lab(x,g),m0,'grp:'+g)});
   h+=row('Total labor',x=>lab(x),m0,'lab','','fsub');
-  const lp=days.map((d,i)=>{const v=labPct(dd[i]);return `<td>${nB(v,pct(v),'lpct|'+d,v!=null&&B.laborPct?(v>B.laborPct?'neg':'pos'):'')}</td>`}).join('');
+  const lbp=x=>(x&&x.lb)||B.laborPct; // each day's labor budget % (daily model), else the week's
+  const lp=days.map((d,i)=>{const v=labPct(dd[i]),t=lbp(dd[i]);return `<td>${nB(v,pct(v),'lpct|'+d,v!=null&&t?(v>t?'neg':'pos'):'')}</td>`}).join('');
   h+=`<tr><td>Labor % of sales</td>${lp}<td class="wk">${nB(totS?totL/totS:null,pct(totS?totL/totS:null),'lpct|wk',B.laborPct&&totS?(totL/totS>B.laborPct?'neg':'pos'):'')}</td></tr>`;
-  h+=row('Labor at budget %',x=>sal(x)!=null&&B.laborPct?sal(x)*B.laborPct:null,m0,'lbud');
-  h+=row('vs labor budget',x=>sal(x)!=null&&B.laborPct&&lab(x)!=null?sal(x)*B.laborPct-lab(x):null,s0,'vlbud',cls);
+  if(dd.some(x=>x&&x.lb))h+=`<tr><td>Labor budget %</td>${cell(x=>x&&x.lb?x.lb:null,v=>pct(v),'lbp')}<td class="wk">${nB(B.laborPct,pct(B.laborPct),'lbp|wk')}</td></tr>`;
+  h+=row('Labor at budget %',x=>sal(x)!=null&&lbp(x)?sal(x)*lbp(x):null,m0,'lbud');
+  h+=row('vs labor budget',x=>sal(x)!=null&&lbp(x)&&lab(x)!=null?sal(x)*lbp(x)-lab(x):null,s0,'vlbud',cls);
   h+=row('BOH hours',x=>{const r=labTot(x,'BOH');return r?r[1]:null},v=>hrs(v),'bohh');
   h+=`<tr><td>BOH hours budget</td><td colspan="7" class="muted">Weekly${B.scaled?', scaled to this week\u2019s sales budget':''}</td><td class="wk">${nB(B.bohHours,B.bohHours==null?'':Math.round(B.bohHours).toLocaleString(),'bohb|wk')}</td></tr>`;
   h+=`<tr class="hd"><td colspan="9">Purchasing budget (weekly${B.scaled?', scaled to this week\u2019s sales budget':''})</td></tr>`;
   Object.entries(B.purch||{}).forEach(([k,v])=>{h+=`<tr><td>${esc(k)}</td><td colspan="7" class="muted">Actual purchases aren\u2019t connected yet</td><td class="wk">${nB(v,money(v),'pur:'+k+'|wk')}</td></tr>`});
   h+=`</tbody></table></div><p class="lead small">Management includes hourly managers from Toast plus a daily estimate for salaried managers, from the latest period\u2019s P&L. Cash-drawer and system logins (Bar AM, Takeout Drawer, Online Ordering) aren\u2019t counted. Lunch is before 4pm, dinner from 4pm.</p></div></section>`;
   el.innerHTML=h;
-  bindDrill(key=>storeDrill(W,days,key),el,W);
+  bindDrill(key=>key==='how|wk'?howDrill(W,days[0]):storeDrill(W,days,key),el,W);
   const rb=el.querySelector('#budask');if(rb)rb.addEventListener('click',()=>budForm(W,wk));
 }
 
@@ -718,7 +720,7 @@ function budBox(B,wk){
   let h=`<div class="budbox"><div>Week\u2019s sales budget <b>${money(B.weekSales)}</b>`;
   if(B.approved)h+=` <span class="muted">changed from ${money(B.sheetSales)} (automatic), approved by ${esc(B.approved.decidedBy)}</span>`;
   h+='</div>';
-  if(B.auto)h+=`<div class="muted small">${B.auto.growth!=null?`Set automatically: last year\u2019s same days \u00d7 ${B.auto.growth>=1?'+':''}${((B.auto.growth-1)*100).toFixed(1)}% growth (last 8 weeks vs last year).`:'Set automatically from the last 4 weeks (not enough last-year sales yet).'} Labor target ${pct(B.laborPct)}. <button class="nb" data-dr="how|wk">How this was set</button></div>`;
+  if(B.auto)h+=`<div class="muted small">${B.auto.growth!=null?`Set automatically: last year\u2019s same days \u00d7 ${B.auto.growth>=1?'+':''}${((B.auto.growth-1)*100).toFixed(1)}% growth (last 8 weeks vs last year).`:'Set automatically from the last 4 weeks (not enough last-year sales yet).'} Labor target ${pct(B.laborPct)}${B.auto.dayModel?', set day by day from sales':''}. <button class="nb" data-dr="how|wk">How this was set</button></div>`;
   if(B.pending)h+=`<div class="pend">Waiting for approval: ${money(B.pending.amount)}, asked by ${esc(B.pending.by)}. <a href="#bud">See requests</a></div>`;
   Object.entries(B.dayOver||{}).forEach(([d,c])=>{h+=`<div class="muted small">${md(d)}: ${money(c.amount)} instead of ${money(c.usual)}, approved by ${esc(c.decidedBy)}</div>`});
   Object.entries(B.dayPending||{}).forEach(([d,c])=>{h+=`<div class="pend">${md(d)} waiting for approval: ${money(c.amount)}, asked by ${esc(c.by)}. <a href="#bud">See requests</a></div>`});
@@ -798,14 +800,14 @@ function storeDrill(W,days,key){
   if(what==='bud'||what==='vbud')return [name+' · Sales budget',`<p class="lead">${B.approved?`This week\u2019s budget is ${money(B.weekSales)}, changed from the sheet\u2019s ${money(B.sheetSales)}: asked by ${esc(B.approved.by)} (\u201c${esc(B.approved.reason)}\u201d), approved by ${esc(B.approved.decidedBy)}.`:'The week\u2019s budget comes from the Sales Budgets KYLE tab.'} Each day gets the share of the week that weekday has had over the last 8 weeks of Toast sales.</p><table class="fin dr"><thead><tr><th>Day</th><th>Budget</th><th>Actual</th><th>Difference</th></tr></thead><tbody>${span.map(x=>{const y=day(x)||{},a=daySales(y);return `<tr><td>${longD(x)}</td><td class="num">${money(y.b)}</td><td class="num">${money(a)}</td><td class="num ${a!=null&&y.b!=null?cls(a-y.b):''}">${a!=null&&y.b!=null?sgn(Math.round(a-y.b)):'—'}</td></tr>`}).join('')}</tbody></table>`];
   if(what==='fc'||what==='vfc')return [name+' · 7shifts forecast',`<p class="lead">7shifts\u2019 projected sales for the day. The lunch/dinner split uses each weekday\u2019s lunch share over the last 8 weeks.</p><table class="fin dr"><thead><tr><th>Day</th><th>Lunch</th><th>Dinner</th><th>Day</th><th>Actual</th></tr></thead><tbody>${span.map(x=>{const y=day(x)||{},f=y.f||{};return `<tr><td>${longD(x)}</td><td class="num">${money(f.L)}</td><td class="num">${money(f.D)}</td><td class="num">${money(f.day)}</td><td class="num">${money(daySales(y))}</td></tr>`}).join('')}</tbody></table>`];
   if(what==='chk')return [name+' · Checks',`<table class="fin dr"><thead><tr><th>Day</th><th>Lunch</th><th>Dinner</th><th>Avg check</th></tr></thead><tbody>${span.map(x=>{const y=day(x)||{},c=y.c||{L:0,D:0};const n=c.L+c.D;return `<tr><td>${longD(x)}</td><td class="num">${c.L}</td><td class="num">${c.D}</td><td class="num">${n?money(daySales(y)/n,2):'—'}</td></tr>`}).join('')}</tbody></table>`];
-  if(what.startsWith('grp:')||what==='lab'||what==='lpct'||what==='lbud'||what==='vlbud'||what==='bohh'){
+  if(what.startsWith('grp:')||what==='lab'||what==='lpct'||what==='lbud'||what==='vlbud'||what==='lbp'||what==='bohh'){
     const g=what.startsWith('grp:')?what.slice(4):what==='bohh'?'BOH':null;
     const rows=[];span.forEach(x=>((day(x)||{}).pu||[]).forEach(p=>{if(!g||p[3]===g)rows.push([x,...p])}));
     rows.sort((a,b)=>a[0].localeCompare(b[0])||a[5]-b[5]);
     const t=rows.reduce((a,r)=>[a[0]+r[8],a[1]+r[9]],[0,0]);
     const sal=(!g||g==='MGMT')&&what!=='bohh'?span.reduce((a,x)=>a+((day(x)||{}).sal||0),0):0,est=rows.some(r=>r[13]);
     let h=`<p class="lead">${g?esc(GRP[g]):'All labor'}, ${esc(title)}: ${money(t[1]+sal)}. Hourly: ${hrs(t[0])} hours, ${money(t[1])} (Toast hours \u00d7 wage, overtime at 1.5\u00d7).${sal?` Salaried management: ${money(sal)}, an estimate${W.salDay?` of ${money(W.salDay.amt)} a day from the ${esc(W.salDay.period)} P&L (management labor ${money(W.salDay.mgmt)} less ${money(W.salDay.hourly)} hourly management in Toast)`:''}.`:''} Tap a name for their last 30 days.</p>`;
-    if(what==='lpct'||what==='lbud'||what==='vlbud')h+=`<p class="lead">Labor budget: ${pct(B.laborPct)} of sales (Labor Budgets KYLE${B.weekOf?', week of '+md(B.weekOf):''}).</p>`;
+    if(what==='lpct'||what==='lbud'||what==='vlbud'||what==='lbp')h+=B.auto&&B.auto.dayModel?`<p class="lead">Labor budget: set for each day from its sales budget. At any sales level it is the labor % that 75% of this store’s past days at that level came in at or under (${B.auto.dayModel.days} days, ${md(B.auto.dayModel.from)}–${md(B.auto.dayModel.to)}). Week: ${pct(B.laborPct)}.</p>`:`<p class="lead">Labor budget: ${pct(B.laborPct)} of sales (Labor Budgets KYLE${B.weekOf?', week of '+md(B.weekOf):''}).</p>`;
     h+=`<table class="fin dr"><thead><tr><th>Name</th>${d==='wk'?'<th>Day</th>':''}<th>Job</th><th>In</th><th>Out</th><th>Hours</th><th>Pay</th></tr></thead><tbody>${rows.map(r=>`<tr><td><button class="nb" data-emp="${esc(r[1])}">${esc(r[2])}</button></td>${d==='wk'?`<td>${DOW[dowOf(r[0])]}</td>`:''}<td>${esc(r[3])}</td><td class="num">${hm(r[5])}</td><td class="num">${r[6]==null?'on clock':hm(r[6])}</td><td class="num">${hrs(r[8])}</td><td class="num">${money(r[9],2)}${r[13]?'*':''}</td></tr>`).join('')}${sal?`<tr class="fsub"><td>Salaried management (estimate)</td>${d==='wk'?'<td></td>':''}<td colspan="4"></td><td class="num">${money(sal)}</td></tr>`:''}</tbody></table>`;
     return [name+' · '+(g?GRP[g]:'Labor'),h];
   }
@@ -1058,7 +1060,7 @@ function budCard(W,wk,el){
    <div class="tblwrap"><table class="fin dstrip"><thead><tr><th></th>${days.map((d,i)=>`<th class="${d===todayLA()?'tday':''}">${DOW[i]}<small>${md(d)}</small></th>`).join('')}</tr></thead><tbody>
     <tr><td>Sales</td>${dd.map((x,i)=>`<td>${nB(sal(x),kfmt(sal(x)),'tot|'+days[i])}</td>`).join('')}</tr>
     <tr><td>Budget</td>${dd.map((x,i)=>{const dp=(B.dayPending||{})[days[i]],dov=(B.dayOver||{})[days[i]];return `<td>${nB(x&&x.b,kfmt(x&&x.b),'bud|'+days[i],dov?'':'muted')}${dov?'<small class="chip ok" title="Changed from '+money(dov.usual)+'">changed</small>':''}${dp?'<small class="chip warn" title="Waiting: '+money(dp.amount)+'">'+kfmt(dp.amount)+'?</small>':''}${B.canRequest&&days[i]>=todayLA()?`<button class="bchg" data-bday="${days[i]}" title="Ask to change ${DOW[i]}\u2019s budget" aria-label="Ask to change ${DOW[i]}\u2019s budget">change</button>`:''}</td>`}).join('')}</tr>
-    <tr><td>Labor %</td>${dd.map((x,i)=>{const v=sal(x)&&lab(x)!=null?lab(x)/sal(x):null;return `<td>${nB(v,pct(v,0),'lpct|'+days[i],v!=null&&B.laborPct?(v>B.laborPct?'neg':'pos'):'')}</td>`}).join('')}</tr>
+    <tr><td>Labor %</td>${dd.map((x,i)=>{const v=sal(x)&&lab(x)!=null?lab(x)/sal(x):null,t=(x&&x.lb)||B.laborPct;return `<td>${nB(v,pct(v,0),'lpct|'+days[i],v!=null&&t?(v>t?'neg':'pos'):'')}</td>`}).join('')}</tr>
    </tbody></table></div>`;
   const pu=Object.entries(B.purch||{});
   if(pu.length)h+=`<div class="purch"><span class="muted">Purchasing budgets${B.scaled?' (scaled to the sales budget)':''}</span>${pu.map(([k,v])=>`<span>${esc(k)} ${nB(v,money(v),'pur:'+k+'|wk')}</span>`).join('')}</div>`;
@@ -1078,7 +1080,9 @@ function howDrill(W,wk){
   h+=(A.notes||[]).length?`<p>Adjusted:</p><ul>${A.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<p>No holidays or closures to adjust this week.</p>';
   h+=`<p class="small muted">${A.locked?'This week has started, so its budget is locked.':'Updated every morning until the week starts, then locked.'} Rounded to $100.</p>`;
   h+=`<h3 class="drh">Labor target: ${pct(B.laborPct)}</h3>`;
-  h+=m?`<p>From this store\u2019s last ${m.periods} periods (${esc(m.from)} to ${esc(m.to)}), wages only (no taxes, benefits or profit share): about <b>${money(m.fixed)}</b> a week that doesn\u2019t move with sales, plus <b>${(m.share*100).toFixed(1)}\u00a2</b> of each sales dollar. Set so the store matched or beat it in 7 of 10 of those periods at this week\u2019s sales. Busier weeks get a lower %, slower weeks a higher one.</p>`:'<p>Not enough P&L history for this store yet.</p>';
+  const dm=A.dayModel,dd=Object.keys(W.days||{}).sort().filter(d=>W.days[d].lb);
+  if(dm)h+=`<p>Set for each day from that day\u2019s sales budget, using this store\u2019s own ${dm.days} days from ${md(dm.from)} to ${md(dm.to)} (holidays and closures left out). At any sales level, the target is the labor % that 75% of those days came in at or under: about <b>${money(dm.fixed)}</b> a day that doesn\u2019t move with sales, plus <b>${(dm.share*100).toFixed(1)}\u00a2</b> of each sales dollar. Slower days get a higher %, busier days a lower one. The week\u2019s target is the days\u2019 sales-weighted average.</p>${dd.length?`<table class="fin dr"><tbody>${dd.map(d=>`<tr><td>${longD(d)}</td><td class="num">${money(W.days[d].b)}</td><td class="num">${pct(W.days[d].lb)}</td></tr>`).join('')}</tbody></table>`:''}`;
+  else h+=m?`<p>From this store\u2019s last ${m.periods} periods (${esc(m.from)} to ${esc(m.to)}), wages only (no taxes, benefits or profit share): about <b>${money(m.fixed)}</b> a week that doesn\u2019t move with sales, plus <b>${(m.share*100).toFixed(1)}\u00a2</b> of each sales dollar. Set so the store matched or beat it in 7 of 10 of those periods at this week\u2019s sales. Busier weeks get a lower %, slower weeks a higher one.</p>`:'<p>Not enough P&L history for this store yet.</p>';
   if(B.sheetLaborPct)h+=`<p class="small muted">For comparison, the old typed labor budget was ${pct(B.sheetLaborPct)}.</p>`;
   return [name+' \u00b7 how this week\u2019s budget was set',h];
 }

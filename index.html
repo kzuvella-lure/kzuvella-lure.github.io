@@ -1029,19 +1029,14 @@ function dashRoute(hh){
   const ownTop=D.role==='owner'&&DS.s==='ALL';
   const keep=prev&&prev.s===DS.s&&prev.p===DS.p&&$('#dpl');
   if(!keep){
-    $('#app').innerHTML=`<section class="band dtop"><div class="wrap dgrid"><article class="dcard" id="dbud"><p class="muted">Loading budgets…</p></article><article class="dcard" id="dlab"><p class="muted">Loading labor…</p></article></div></section>
+    $('#app').innerHTML=`${ownTop?'<section class="band dtop"><div class="wrap dgrid"></div></section>':''}
       <section class="band"><div class="wrap" id="dpl"></div></section>${ownTop?'':`<section class="band"><div class="wrap" id="dch"></div></section>
       ${D.cards?'<section class="band" id="dcards"></section>':''}`}${foot()}`;
     plCard($('#dpl'));
     if(ownTop){$('.dtop .dgrid').innerHTML='<article class="dcard" id="dcf"></article><article class="dcard" id="dcc"></article>';cfCard($('#dcf'));ccCard($('#dcc'))}
     else{chartsCard($('#dch'));if(D.cards)cardsSection($('#dcards'))}
   } else if(prev.st!==DS.st)plCard($('#dpl'));
-  if(ownTop)return;
-  // owners see the period P&L and charts only; budgets, labor and budget requests are for HQ and GMs
-  if(D.role==='owner'||!(D.opsStores&&D.opsStores.length)){$('.dtop')&&$('.dtop').remove();return}
-  const st=DS.s==='ALL'?'all':DS.s,want=hh;
-  if(!keep||prev.w!==DS.w)loadInto($('#dbud'),getWeek(st,DS.w),W=>st==='all'?budAll(W,DS.w,$('#dbud')):budCard(W,DS.w,$('#dbud')),want);
-  if(!keep||prev.d!==DS.d)loadInto($('#dlab'),getWeek(st,wkOf(DS.d)),W=>st==='all'?labAll(W,DS.d,$('#dlab')):labCard(W,DS.d,$('#dlab')),want);
+  // the budgets and labor cards above the P&L are retired for HQ and GMs; budget requests stay on their own page (#bud)
 }
 function loadInto(el,pr,fn,want){
   pr.then(W=>{if(location.hash.slice(1).toLowerCase()!==want&&want)return;fn(W)})

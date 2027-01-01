@@ -2099,10 +2099,10 @@ function viewMenu(v){
   const m=$('#viewas');let bn=document.getElementById('pvbanner');
   $('#built').hidden=!!v;
   if(!v){m.hidden=true;if(bn)bn.remove();return}
-  m.innerHTML=`<option value="owner">Owner view</option><option value="hq">HQ view</option>`+(v.acct?`<option value="acct">Accounting view</option><option value="acctlures">Accounting view \u00b7 Lures only</option>`:'')+v.stores.map(([c,n])=>`<option value="gm:${esc(c)}">GM view \u00b7 ${esc(n)}</option>`).join('');
+  m.innerHTML=`<option value="owner">Owner</option><option value="hq">HQ</option>`+(v.acct?`<option value="acct">Accounting</option><option value="acctlures">Accounting Lure</option>`:'')+v.stores.map(([c,n])=>`<option value="gm:${esc(c)}">GM \u00b7 ${esc(n)}</option>`).join('');
   m.value=v.as;m.hidden=false;
   if(v.as!=='owner'){if(!bn){bn=document.createElement('div');bn.id='pvbanner';const tp=document.querySelector('.top');tp?tp.after(bn):document.body.prepend(bn)}
-    bn.innerHTML=`Previewing <b>${esc(m.options[m.selectedIndex].text)}</b>: you see exactly what they see. Changes are off. <button class="btn ghost" id="pvback">Back to Owner view</button>`;
+    bn.innerHTML=`Previewing <b>${esc(m.options[m.selectedIndex].text)}</b>: you see exactly what they see. Changes are off. <button class="btn ghost" id="pvback">Back to Owner</button>`;
     bn.querySelector('#pvback').onclick=()=>switchView('owner')}
   else if(bn)bn.remove();
 }

@@ -259,6 +259,7 @@ table.pl tr[hidden]{display:none}
 .mini .card.wide{grid-column:1/-1}
 td.hi{font-weight:700}
 .budlink{margin-left:auto;align-self:center;font-size:14px;color:var(--ink);padding:8px 4px}
+.alerts.ac li{padding:8px 0}.alerts.ac .small{color:var(--mute)}#acseg{margin:14px 0 6px;flex-wrap:wrap}
 #stabs{display:flex;flex-wrap:wrap}
 dialog#drill.wide{width:min(1180px,96vw)}
 dialog#tview{border:0;border-radius:12px;padding:0;width:min(1100px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}dialog#tview::backdrop{background:rgba(20,33,42,.45)}
@@ -341,6 +342,7 @@ const roles=['General Manager','Kitchen Manager','Manager','Kitchen Supervisor']
 function route(){
   const hh=location.hash.slice(1).toLowerCase();
   if(hh==='bud'&&D.opsStores&&D.opsStores.length)return budRoute();
+  if(hh==='acct'&&D.role==='owner')return acctRoute();
   if(/^(ops|lc)(-|$)/.test(hh)&&D.opsStores&&D.opsStores.length)return opsRoute(hh);
   const old=hh.match(/^(p\d+)(?:-(\w+))?$/);if(old)return dashRoute('p='+old[1]+(old[2]?'&s='+old[2]:''));
   return dashRoute(hh);
@@ -565,11 +567,26 @@ function companyView(C,el){
   const st=typeof DS!=='undefined'&&DS?DS.st:null; // the dashboard shows one statement at a time; the old page shows all
   const stseg=st?`<div class="seg" style="margin-top:8px">${Object.keys(ST_LABEL).map(k=>`<button aria-pressed="${st===k}" data-dh="st=${k}">${esc(ST_LABEL[k])}</button>`).join('')}</div>`:'';
   const sect=(k,title,alt,body)=>`<section class="band${alt?' alt':''}" data-st="${k}" data-xname="${esc(title)}"><div class="wrap"><header class="dh"><div class="dht"><h2>${title}</h2>${typeof xpBtn==='function'?xpBtn('co-'+k):''}</div></header>${body}</div></section>`;
-  const S={pl:sect('pl','Profit and loss',false,`<div class="tblwrap">${finTable(P.pl,P.tx,['This period','Prior period'])}</div>`),
+  const byc=P.plc&&(typeof CLV==='undefined'||CLV!=='pp');
+  const clsSeg=P.plc?`<div class="seg" style="margin:0 0 10px"><button aria-pressed="${byc}" data-clv="c">By property</button><button aria-pressed="${!byc}" data-clv="pp">Vs prior period</button></div>`:'';
+  const S={pl:sect('pl','Profit and loss',false,clsSeg+`<div class="tblwrap">${byc?classTable(P.plc,P.tx):finTable(P.pl,P.tx,['This period','Prior period'])}</div>`+(byc?'<p class="small muted">QuickBooks P&amp;L by class. Tap a Total amount for its transactions.</p>':'')),
     bs:sect('bs','Balance sheet',true,`<div class="tblwrap">${finTable(P.bs,null,P.bs.cols.map(c=>c.replace(/\s*\(PP\)/,'')))}</div>`),
     cf:sect('cf','Cash flow',false,P.cf?`<p class="lead">QuickBooks Statement of Cash Flows for the period. Tap any amount for its transactions.</p><div class="tblwrap">${finTable(P.cf,P.cft,P.cf.cols,st?'data-dh="st=pl"':'')}</div>`:`<p class="lead">No cash flow from QuickBooks for ${esc(per.label)} yet.</p>`)};
   el.innerHTML=(seg?hero.replace(seg,seg+stseg):hero)+(st?S[st]:S.pl+S.bs+S.cf)+ft;
   if(typeof XP!=='undefined')el.querySelectorAll('section[data-st]').forEach(x=>{const k=x.dataset.st;XP['co-'+k]=()=>({title:`${C.name} ${ST_LABEL[k]} ${per.label}`,el:x,sheets:tablesOf(x,ST_LABEL[k])})});
+}
+// Properties P&L by class: one column per property, then the total (transactions open from the Total column)
+let CLV='c';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-clv]');if(!b)return;CLV=b.dataset.clv;route()});
+function classTable(rep,tx){
+  let ti='';if(tx){if(!TXR.has(tx)){TXR.set(tx,TXI.length);TXI.push(tx)}ti=` data-tx="${TXR.get(tx)}"`}
+  const nc=rep.cols.length;
+  const rows=rep.rows.map(r=>{const v=r.v,has=v.some(x=>x!=null),n=tx&&r.id&&tx[r.id]?tx[r.id].length:0;
+    const cells=v.map((x,i)=>`<td class="num${i===nc-1?' tot':''}">${money(x,2)}</td>`);
+    if(r.k==='H')return {h:true,name:r.t,l:r.l,own:has?cells:null};
+    if(n)cells[nc-1]=`<td class="num tot"><button class="nb num acct" aria-expanded="false" aria-label="${esc(r.t)}: show ${n} transaction${n>1?'s':''}">${money(v[nc-1],2)}</button></td>`;
+    return {name:r.t,l:r.l,tot:r.k==='S',cls:[r.k==='S'?(/^(Net|Gross)/.test(r.t)?'key':'fsub'):'',n?'click':''].join(' ').trim(),attrs:n?` data-id="${esc(r.id)}"`:'',label:`<td>${esc(r.t)}</td>`,cells}});
+  return `<table class="fin pl cls"${ti}><thead><tr><th>Account</th>${rep.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${foldBody(rows,nc+1,(h,t)=>h.l===t.l)}</tbody></table>${foldBtn}`;
 }
 // transaction lists behind finTable amounts, by table, so tables in the detail panel open the same way
 const TXR=new Map(),TXI=[];
@@ -595,7 +612,7 @@ function toggleTx(tr,list){
   const items=list.map(([d,ty,num,name,memo,amt])=>{const [y,m,dd]=d.split('-');
     return `<div class="tx"><span>${+m}/${+dd}/${y.slice(2)}</span><span><b>${esc(name||memo||ty)}</b><small>${esc([ty,num,name?memo:''].filter(Boolean).join(' · '))}</small></span><span class="amt">${money(amt,2)}</span></div>`}).join('');
   const row=document.createElement('tr');row.className='txs';
-  row.innerHTML=`<td colspan="4"><div class="txhead"><span>${list.length} transaction${list.length>1?'s':''}</span><span>Total ${money(tot,2)}</span></div>${items}</td>`;
+  row.innerHTML=`<td colspan="${tr.children.length}"><div class="txhead"><span>${list.length} transaction${list.length>1?'s':''}</span><span>Total ${money(tot,2)}</span></div>${items}</td>`;
   tr.after(row);tr.classList.add('open');b.setAttribute('aria-expanded','true');
 }
 /* Daily ops statement and labor cards (inserted into Page.html by make_webapp.py). */
@@ -1019,6 +1036,7 @@ function dashRoute(hh){
   const opts=DS.stores.length>1?['ALL',...DS.stores,...DS.cos]:[];
   $('#ptabs').innerHTML='';
   $('#stabs').innerHTML=opts.map(c=>`<button aria-pressed="${c===DS.s}" data-dh="s=${c.toLowerCase()}">${c==='ALL'?'All stores':esc(OPS_NAMES[c]||CO_NAMES[c]||c)}</button>`).join('')+
+    (D.role==='owner'&&D.accounting?`<a class="budlink" href="#acct">Accounting${D.accounting.checks.some(c=>c.status==='bad')?` <span class="chip bad">${D.accounting.checks.filter(c=>c.status==='bad').length}</span>`:''}</a>`:'')+
     (D.role!=='owner'&&D.opsStores&&D.opsStores.length?`<a class="budlink" href="#bud">${D.approver?'Budget approvals':'Budget requests'}</a>`:'');
   $('#stabs').hidden=!opts.length&&!(D.opsStores&&D.opsStores.length);
   $('#built').textContent=(D.who?D.who+' · ':'')+({owner:'Owners view',hq:'HQ view',gm:(OPS_NAMES[DS.s]||'')}[D.role]||'');
@@ -1564,13 +1582,13 @@ function psPlan(pid){
 const payF=(adj,sal)=>{const p=sal>0?adj/sal:0;return [[1,0.1],[0.5,0.05],[0.25,0.025],[0.25,0.025]].map(([m,c])=>adj>0?Math.round(adj*Math.min(p*m,c)*100)/100:0)};
 function cfCard(el){
   const per=D.periods.find(p=>p.id===DS.p),draft=per.status==='draft',E=cfEntities(DS.p),have=E.filter(e=>e.net!=null);
-  const net=have.reduce((a,e)=>a+e.net,0),end=have.reduce((a,e)=>a+(e.end||0),0),PS=psPlan(DS.p),after=net-PS.tot;
+  const net=have.reduce((a,e)=>a+e.net,0),end=have.reduce((a,e)=>a+(e.end||0),0),PS=psPlan(DS.p);
   const ptabs=`<div class="seg">${D.periods.map(p=>`<button aria-pressed="${p.id===DS.p}" data-dh="p=${pid(p.id)}">${esc(p.label)}</button>`).join('')}</div>`;
   const miss=E.filter(e=>e.net==null).map(e=>e.name);
   el.innerHTML=`<header class="dh"><h2>Cash flow \u00b7 ${esc(per.label)}</h2>${ptabs}</header>
    <div class="kpis"><div><span>Net change in cash</span><b>${nB(net,money(net),'cf|all',cls(net))}</b><small>${have.length} of ${E.length} entities</small></div>
     <div><span>Proposed profit share</span><b>${nB(PS.tot,money(PS.tot),'ps|all')}</b><small>${draft?'on the draft numbers':'this period'}</small></div>
-    <div><span>Cash after profit share</span><b class="${cls(after)}">${nB(after,money(after),'cf|all',cls(after))}</b><small>cash at end ${money(end)}</small></div></div>
+    ${fcKpi()}</div>
    <table class="fin dr"><thead><tr><th>Entity</th><th>Net change</th><th>Cash at end</th></tr></thead><tbody>
    ${E.map(e=>`<tr><td>${e.X?`<button class="nb" data-dr="cf|e|${e.code}">${esc(e.name)}</button>`:esc(e.name)}</td><td class="num ${cls(e.net)}">${e.net==null?'\u2014':nB(e.net,money(e.net),'cf|e|'+e.code,cls(e.net))}</td><td class="num">${e.end==null?'\u2014':money(e.end)}</td></tr>`).join('')}
    <tr class="key"><td>${nB(1,'All entities','cf|all')}</td><td class="num ${cls(net)}">${money(net)}</td><td class="num">${money(end)}</td></tr></tbody></table>
@@ -1582,15 +1600,41 @@ function cfCard(el){
    <p class="small muted">${miss.length?`No cash flow for ${esc(miss.join(', '))} in ${esc(per.label)} yet: a store\u2019s needs the balance sheet from the period before. `:''}Profit share follows the Lure Profit Share sheet: store roles from the Staffing tab, HQ and family from the Totals tab, on ${money(PS.profit)} adjusted EBITDA (${pct(PS.p,1)}). Nothing is paid under 1%.</p>${PS.ok?'':`<p class="msg">The Lure Profit Share sheet couldn\u2019t be read${PS.err?` (${esc(PS.err)})`:''}, so profit share shows $0. Reload in a few minutes; if it stays, the sheet\u2019s Totals or Staffing tab may have moved.</p>`}`;
   bindDrill(key=>cfDrill(key,E,PS,per),el);
 }
+// 13-week cash forecast (owners only; data-forecast.json in the private data folder)
+const fdate=d=>{const [y,m,dd]=d.split('-');return `${+m}/${+dd}`};
+function fcKpi(){const F=D.forecast;if(!F)return `<div><span>Cash forecast \u00b7 13-wk low</span><b>\u2014</b><small>no forecast file yet</small></div>`;
+  const mg=F.weeks.reduce((a,w)=>w.ent.MGMT[3]<a.ent.MGMT[3]?w:a,F.weeks[0]);
+  return `<div><span>Cash forecast \u00b7 13-wk low</span><b class="${cls(F.low.total)}">${nB(F.low.total,money(F.low.total),'fc|all',cls(F.low.total))}</b><small>Thu ${fdate(F.low.end)} \u00b7 Management low ${money(mg.ent.MGMT[3])} on ${fdate(mg.end)}</small></div>`}
+function fcDrill(key){const F=D.forecast;if(!F)return null;const [,k,v]=key.split('|'),N=F.names,E=F.ents;
+  if(key==='fc|all'){const low=F.low.end,mgLow=Math.min(...F.weeks.map(w=>w.ent.MGMT[3]));
+    const head=`<tr><th>Thursday</th>${E.map(e=>`<th>${esc(e==='MGMT'?'Mgmt':e==='PROP'?'Props':e)}</th>`).join('')}<th>All</th></tr>`;
+    const body=F.weeks.map(w=>`<tr${w.end===low?' class="key"':''}><td><button class="nb" data-dr2="fc|w|${w.end}">${fdate(w.end)}</button></td>${E.map(e=>{const c=w.ent[e][3];return `<td class="num ${c<0?'neg':''}${e==='MGMT'&&c===mgLow?' low':''}">${money(c)}</td>`}).join('')}<td class="num">${money(w.total)}</td></tr>`).join('');
+    const st=`<tr><td>Today (bank)</td>${E.map(e=>`<td class="num">${money(F.start[e])}</td>`).join('')}<td class="num">${money(E.reduce((a,e)=>a+F.start[e],0))}</td></tr>`;
+    return ['13-week cash forecast',`<p class="lead">Cash on each Thursday through ${fdate(F.weeks[F.weeks.length-1].end)}. The lowest week is ${money(F.low.total)} on ${fdate(low)}. Tap a date for what goes in and out that week.</p>
+      <div class="tblwrap"><table class="fin dall"><thead>${head}</thead><tbody>${st}${body}</tbody></table></div>
+      <h3 class="drh">By category, all 13 weeks</h3>${fcCats(F.weeks.flatMap(w=>w.items))}
+      <ul class="small muted">${F.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`,true]}
+  if(k==='w'){const w=F.weeks.find(x=>x.end===v);if(!w)return null;
+    const rows=E.map(e=>{const [o,i,x,c]=w.ent[e];return `<tr><td>${esc(N[e])}</td><td class="num">${money(o)}</td><td class="num">${money(i)}</td><td class="num neg">${money(x)}</td><td class="num">${money(c)}</td></tr>`}).join('');
+    const tt=j=>E.reduce((a,e)=>a+w.ent[e][j],0);
+    const items=w.items.filter(l=>Math.abs(l[3])>=1).map(l=>`<tr><td>${fdate(l[0])}</td><td>${esc(N[l[1]]||l[1])}</td><td>${esc(l[2])}${l[4]?`<br><small class="muted">${esc(l[4])}</small>`:''}</td><td class="num ${cls(l[3])}">${money(l[3])}</td></tr>`).join('');
+    return ['Week ending Thursday '+fdate(w.end),`<p class="lead">${fdate(w.start)} to ${fdate(w.end)}.</p><div class="tblwrap"><table class="fin dall"><thead><tr><th>Company</th><th>Start</th><th>In</th><th>Out</th><th>Thursday</th></tr></thead><tbody>${rows}
+      <tr class="key"><td>All</td>${[0,1,2,3].map(j=>`<td class="num">${money(tt(j))}</td>`).join('')}</tr></tbody></table></div>
+      <h3 class="drh">What moves</h3><div class="tblwrap"><table class="fin dall"><thead><tr><th>Date</th><th>Company</th><th>Item</th><th>Amount</th></tr></thead><tbody>${items}</tbody></table></div>
+      <p><button class="btn ghost" data-dr2="fc|all">All 13 weeks</button></p>`,true]}
+  return null}
+function fcCats(items){const m=new Map();items.forEach(l=>{const k=l[2];m.set(k,(m.get(k)||0)+l[3])});
+  const r=[...m].sort((a,b)=>a[1]-b[1]);
+  return `<table class="fin dr"><tbody>${r.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num ${cls(v)}">${money(v)}</td></tr>`).join('')}<tr class="key"><td>Net</td><td class="num">${money(r.reduce((a,x)=>a+x[1],0))}</td></tr></tbody></table>`}
 function cfDrill(key,E,PS,per){
   const [,k,v]=key.split('|');
   const row=e=>`<tr><td>${e.X?`<button class="nb" data-dr2="cf|e|${e.code}">${esc(e.name)}</button>`:esc(e.name)}</td>${['op','inv','fin','net','end'].map(f=>`<td class="num ${f==='end'?'':cls(e[f])}">${e[f]==null?'\u2014':money(e[f])}</td>`).join('')}</tr>`;
-  if(key==='cf|all'){const h=E.filter(e=>e.net!=null),t=f=>h.reduce((a,e)=>a+(e[f]||0),0),after=t('net')-PS.tot;
+  if(key==='cf|all'){const h=E.filter(e=>e.net!=null),t=f=>h.reduce((a,e)=>a+(e[f]||0),0);
     return ['Cash flow, every entity \u00b7 '+per.label,`<p class="lead">${esc(per.range)}. Stores: worked out from the balance sheets (indirect method). Management and Properties: QuickBooks Statement of Cash Flows. Tap an entity for its statement.</p>
      <div class="tblwrap"><table class="fin dall"><thead><tr><th>Entity</th><th>Operating</th><th>Investing</th><th>Financing</th><th>Net change</th><th>Cash at end</th></tr></thead><tbody>${E.map(row).join('')}
      <tr class="key"><td>All entities</td>${['op','inv','fin','net','end'].map(f=>`<td class="num">${money(t(f))}</td>`).join('')}</tr>
-     <tr><td><button class="nb" data-dr2="ps|all">Proposed profit share</button></td><td></td><td></td><td></td><td class="num neg">${money(-PS.tot)}</td><td></td></tr>
-     <tr class="key"><td>After profit share</td><td></td><td></td><td></td><td class="num ${cls(after)}">${money(after)}</td><td></td></tr></tbody></table></div>`,true]}
+     </tbody></table></div><p><button class="btn ghost" data-dr2="fc|all">13-week cash forecast</button></p>`,true]}
+  if(key.startsWith('fc|'))return fcDrill(key);
   if(k==='e'){const e=E.find(x=>x.code===v);if(!e||!e.X)return null;
     const C=e.kind==='c'&&(D.companies||[]).find(c=>c.code===e.code),CP=C&&C.periods[DS.p];
     return [e.name+' cash flow \u00b7 '+per.label,e.kind==='s'?`<p class="lead">${esc(CF_NOTE)} Tap any amount for the accounts behind it.</p>${e.X.note?`<p class="small muted">${esc(e.X.note)}</p>`:''}<div class="tblwrap">${stmtTable(e.X,false,'scf|'+e.code)}</div>`
@@ -1626,6 +1670,77 @@ function ccCard(el){
   bindDrill(ccDrill,el);
 }
 
+
+/* ---------- owners: Accounting (#acct). Daily reconciliation checks, accruals, and the draft current-period P&L.
+   Data: data-accounting.json in the private data folder (build/build_accounting.py from QuickBooks, read only). ---------- */
+let ACV='checks';
+const ACST={bad:['bad','Fix'],warn:['warn','Look'],ok:['ok','OK'],wait:['','Waiting']};
+const acChip=s=>`<span class="chip ${ACST[s][0]}">${ACST[s][1]}</span>`;
+const acCo=c=>c==='ALL'?'Both':(D.accounting.names[c]||c);
+function acctRoute(){
+  closeDrill();OV={kind:'acct'};sectBar('acct');hideTip();
+  const A=D.accounting;$('#ptabs').innerHTML='';
+  $('#stabs').innerHTML=`<a class="budlink" style="margin-left:0" href="#s=all">\u2039 Financials</a>`;$('#stabs').hidden=false;
+  if(!A){$('#app').innerHTML=`<section class="band"><div class="wrap"><h2>Accounting</h2><p class="lead">No accounting file yet: build data-accounting.json and put it in the private data folder.</p></div></section>`+foot();return}
+  const C=A.checks,n=s=>C.filter(c=>c.status===s).length,feedN=A.feeds.reduce((a,f)=>a+f.pending,0),rb=A.recon.filter(r=>r.status!=='ok').length;
+  const segs=[['checks','Daily checks'],['recon','Reconciliations'],['accr','Accruals'],['pl',`${esc(A.draft.label)} draft P&amp;L`],['how','Routine']];
+  XP.acct=()=>({title:'Accounting checks '+A.asOf,el:$('#app'),sheets:[
+    {name:'Checks',head:['Status','Company','Area','Check','Value','Detail','Fix'],rows:C.map(c=>[ACST[c.status][1],acCo(c.co),c.area,c.title,typeof c.value==='number'?{v:c.value,f:'money'}:(c.value==null?'':String(c.value)),c.detail,c.fix])},
+    {name:'Bank feed',head:['Company','Account','Date','Description','Amount','Suggested','Note'],rows:A.feeds.flatMap(f=>f.rows.map(r=>[acCo(f.co),f.account,r[0],r[1],{v:r[2],f:'money'},r[3],r[4]]))},
+    {name:'Reconciliations',head:['Company','Account','Type','Balance','Reconciled through','Days','Status','Note'],rows:A.recon.map(r=>[acCo(r.co),r.account,r.type,{v:r.balance,f:'money'},r.last||'never',r.age==null?'':r.age,ACST[r.status][1],r.note])}]});
+  $('#app').innerHTML=`<section class="band"><div class="wrap" id="acw">
+    <header class="dh"><div class="dht"><h2>Accounting</h2>${xpBtn('acct')}</div><span class="muted">Management and Properties \u00b7 QuickBooks as of ${md(A.asOf)} \u00b7 owners only</span></header>
+    <p class="lead">What a bookkeeper clears to keep the books right: bank feeds, deposits, uncoded and clearing accounts, payroll, reconciliations, intercompany, accruals and the period close. Read only: fixes are made in QuickBooks.</p>
+    <div class="kpis"><div><span>To fix</span><b>${nB(n('bad'),String(n('bad')),'ac|st|bad',n('bad')?'neg':'')}</b><small>${n('warn')} more to look at</small></div>
+     <div><span>Bank feed waiting</span><b>${nB(feedN,String(feedN),'ac|feed')}</b><small>${money(A.feeds.reduce((a,f)=>a+f.net,0))} net</small></div>
+     <div><span>Reconciliations behind</span><b>${nB(rb,String(rb),'ac|recon',rb?'neg':'')}</b><small>of ${A.recon.length} accounts</small></div>
+     <div><span>${esc(A.draft.label)} net income</span><b>${nB(1,money(acNI('MGMT')+acNI('PROP')),'ac|pl')}</b><small><span class="tag">Draft</span> Management + Properties</small></div></div>
+    <div class="seg" id="acseg">${segs.map(([k,l])=>`<button aria-pressed="${k===ACV}" data-acv="${k}">${l}</button>`).join('')}</div>
+    <div id="acbody"></div>
+    <p class="small muted">Snapshot built ${esc(A.built.replace('T',' ').replace('Z',' UTC'))}. Books closed through ${esc(Object.entries(A.closed).map(([c,d])=>acCo(c)+' '+d).join(', '))}. Store deposits, store payroll and fee-to-sales checks start when the stores\u2019 QuickBooks are connected.</p></div></section>`+foot();
+  acBody();bindDrill(acDrill,$('#acw'));
+}
+function acNI(co){const P=D.accounting.pl[co],r=P&&P.rows.find(x=>x.t==='Net Income');return r?(r.v[co==='PROP'?r.v.length-1:0]||0):0}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-acv]');if(!b)return;ACV=b.dataset.acv;
+  document.querySelectorAll('#acseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));acBody()});
+function acCheckList(L){return `<ul class="alerts ac">${L.map(c=>{const i=D.accounting.checks.indexOf(c);
+  return `<li>${acChip(c.status)} <button class="nb" data-dr="ac|c|${i}">${esc(c.title)}</button> <span class="muted">${esc(acCo(c.co))}</span><br><span class="small">${esc(c.detail)}</span></li>`}).join('')}</ul>`}
+function acBody(){const A=D.accounting,el=$('#acbody');if(!el)return;
+  const ord={bad:0,warn:1,wait:2,ok:3};
+  if(ACV==='checks'){const areas=[...new Set(A.checks.map(c=>c.area))];
+    el.innerHTML=`<div class="dgrid"><div>${areas.slice(0,Math.ceil(areas.length/2)).map(a=>`<h3 class="drh">${esc(a)}</h3>`+acCheckList(A.checks.filter(c=>c.area===a).sort((x,y)=>ord[x.status]-ord[y.status]))).join('')}</div>
+      <div>${areas.slice(Math.ceil(areas.length/2)).map(a=>`<h3 class="drh">${esc(a)}</h3>`+acCheckList(A.checks.filter(c=>c.area===a).sort((x,y)=>ord[x.status]-ord[y.status]))).join('')}</div></div>`}
+  else if(ACV==='recon'){
+    el.innerHTML=`<div class="tblwrap"><table class="fin dr"><thead><tr><th>Account</th><th>Company</th><th>Balance</th><th>Reconciled through</th><th>Status</th></tr></thead><tbody>
+      ${A.recon.slice().sort((x,y)=>ord[x.status]-ord[y.status]||(y.age||9e9)-(x.age||9e9)).map(r=>`<tr><td>${esc(r.account)}<br><span class="small muted">${esc(r.type)}${r.note?' \u00b7 '+esc(r.note):''}</span></td><td>${esc(acCo(r.co))}</td><td class="num">${money(r.balance,2)}</td><td class="num">${r.last?esc(r.last)+` <span class="muted">(${r.age} days)</span>`:'never'}</td><td>${acChip(r.status)}</td></tr>`).join('')}</tbody></table></div>
+      <h3 class="drh">Bank feeds</h3><table class="fin dr"><thead><tr><th>Account</th><th>Book</th><th>Bank</th><th>Waiting</th><th>Updated</th></tr></thead><tbody>
+      ${A.feeds.map((f,i)=>`<tr><td>${esc(f.account)} <span class="muted">${esc(acCo(f.co))}</span></td><td class="num">${money(f.book,2)}</td><td class="num">${money(f.type==='Credit Card'?-f.bank:f.bank,2)}</td><td class="num">${f.pending?nB(f.pending,String(f.pending),'ac|f|'+i):'0'}</td><td class="num">${md(f.updated)}</td></tr>`).join('')}</tbody></table>
+      <p class="small muted">Banks and cards are due monthly (weekly is better); loans, prepaids, payroll and intercompany accounts at each period close. Cards show what is owed.</p>`}
+  else if(ACV==='accr'){
+    el.innerHTML=Object.entries(A.accruals).map(([co,X])=>`<h3 class="drh">${esc(acCo(co))}</h3><div class="dgrid"><div>
+      <table class="fin dr"><thead><tr><th>Recurring entries set up</th><th>Amount</th><th>Next</th></tr></thead><tbody>${X.recurring.map(r=>`<tr><td>${esc(r.name)}<br><span class="small muted">${esc(r.type)} \u00b7 ${esc(r.every)}${r.account?' \u00b7 '+esc(r.account):''}</span></td><td class="num">${money(r.amount,2)}</td><td class="num">${md(r.next)}</td></tr>`).join('')||'<tr><td colspan="3">None</td></tr>'}</tbody></table>
+      ${X.stale.length?`<p class="small muted">Also ${X.stale.length} old templates still marked active: ${esc(X.stale.map(r=>r.name).join(', '))}.</p>`:''}
+      <table class="fin dr"><thead><tr><th>Accrual and prepaid balances</th><th>Now</th></tr></thead><tbody>${X.balances.map(([n,a,v])=>`<tr><td>${esc(n)}<br><span class="small muted">${esc(a)}</span></td><td class="num">${money(v,2)}</td></tr>`).join('')}</tbody></table></div>
+      <div><h3 class="drh">Period-end entries to make or check</h3><ul class="alerts ac">${X.suggest.map(([t,d])=>`<li><b>${esc(t)}</b><br><span class="small">${esc(d)}</span></li>`).join('')}</ul></div></div>`).join('')+
+      `<p class="small muted">Balances are debits less credits: liabilities show as negatives. These feed the ${esc(A.draft.label)} draft P&amp;L once booked.</p>`}
+  else if(ACV==='pl'){const M=A.pl.MGMT,P=A.pl.PROP;
+    el.innerHTML=`<p class="msg"><span class="tag">Draft</span> ${esc(A.draft.label)}, ${md(A.draft.start)} to ${md(A.draft.end)}. ${esc(A.draft.note)} Numbers change as the checks above are cleared.</p>
+      <h3 class="drh">Management</h3><div class="tblwrap">${finTable(M,null,[A.draft.label+' (draft)','P12 2026'])}</div>
+      <h3 class="drh">Properties, by property</h3><div class="tblwrap">${classTable(P,null)}</div>`}
+  else el.innerHTML=`<div class="dgrid">${A.cadence.map(([w,L])=>`<div><h3 class="drh">${esc(w)}</h3><ul class="alerts ac">${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+}
+function acDrill(key){const A=D.accounting,[,k,v]=key.split('|');
+  const tbl=(head,rows)=>`<table class="fin dr"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>typeof x==='number'?`<td class="num">${money(x,2)}</td>`:`<td>${esc(x==null?'':x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const feedT=f=>tbl(['Date','Bank description','Amount','QuickBooks suggests','Note'],f.rows.map(r=>[md(r[0]),r[1],r[2],r[3],r[4]]));
+  if(k==='c'){const c=A.checks[+v];if(!c)return null;
+    return [c.title,`<p>${acChip(c.status)} ${esc(acCo(c.co))} \u00b7 ${esc(c.area)}</p><p class="lead">${esc(c.detail)}</p>${c.fix?`<p><b>What to do:</b> ${esc(c.fix)}</p>`:''}${c.rows?tbl(c.head,c.rows):''}
+      ${c.area==='Bank feed'?A.feeds.filter(f=>c.title.startsWith(f.account+':')&&f.rows.length).map(feedT).join(''):''}`,!!c.rows]}
+  if(k==='st')return ['To fix',acCheckList(A.checks.filter(c=>c.status===v))];
+  if(k==='feed')return ['Bank feed waiting',A.feeds.filter(f=>f.rows.length).map(f=>`<h3 class="drh">${esc(f.account)} \u00b7 ${esc(acCo(f.co))}</h3>`+feedT(f)).join('')+'<p class="small muted">Nothing here is posted by this app. Categorize or match in QuickBooks, Banking.</p>',true];
+  if(k==='f'){const f=A.feeds[+v];return f?[f.account+' \u00b7 waiting',feedT(f),true]:null}
+  if(k==='recon'){ACV='recon';acBody();document.querySelectorAll('#acseg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.acv==='recon'));return null}
+  if(k==='pl'){ACV='pl';acBody();document.querySelectorAll('#acseg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.acv==='pl'));return null}
+  return null}
 /* ---------- statements: P&L / balance sheet / cash flow, with categories that fold open and closed ---------- */
 // A heading opens a category; the "Total ..." line that matches it closes it. Closed, the heading shows the total.
 const fnorm=s=>String(s).toLowerCase().replace(/^total( for)?\s+/,'').replace(/\bhourly\b/g,'').replace(/[^a-z0-9&/ ]/g,'')

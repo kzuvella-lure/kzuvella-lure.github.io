@@ -2099,6 +2099,7 @@ function viewMenu(v){
   const m=$('#viewas');let bn=document.getElementById('pvbanner');
   $('#built').hidden=!!v;
   if(!v){m.hidden=true;if(bn)bn.remove();return}
+  if(v.own){if(bn)bn.remove();m.innerHTML=v.own.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');m.value=v.as;m.hidden=false;return} // someone with more than one role: just theirs, no preview banner
   m.innerHTML=`<option value="owner">Owner</option><option value="hq">HQ</option>`+(v.acct?`<option value="acct">Accounting</option><option value="acctlures">Accounting Lure</option>`:'')+v.stores.map(([c,n])=>`<option value="gm:${esc(c)}">GM \u00b7 ${esc(n)}</option>`).join('');
   m.value=v.as;m.hidden=false;
   if(v.as!=='owner'){if(!bn){bn=document.createElement('div');bn.id='pvbanner';const tp=document.querySelector('.top');tp?tp.after(bn):document.body.prepend(bn)}

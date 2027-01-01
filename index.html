@@ -259,7 +259,7 @@ table.pl tr[hidden]{display:none}
 .mini .card.wide{grid-column:1/-1}
 td.hi{font-weight:700}
 .budlink{margin-left:auto;align-self:center;font-size:14px;color:var(--ink);padding:8px 4px}
-.alerts.ac li{padding:8px 0}.alerts.ac .small{color:var(--mute)}#acseg{margin:14px 0 6px;flex-wrap:wrap}
+.alerts.ac li{padding:8px 0}.alerts.ac .small{color:var(--mute)}#acseg{margin:14px 0 6px;flex-wrap:wrap}.actodo{margin:6px 0 4px;padding-left:22px}.actodo li{padding:7px 0;border-bottom:1px solid var(--line)}.actodo .small{color:var(--mute)}.qbl{font-size:13px;margin-left:6px;white-space:nowrap}
 #stabs{display:flex;flex-wrap:wrap}
 dialog#drill.wide{width:min(1180px,96vw)}
 dialog#tview{border:0;border-radius:12px;padding:0;width:min(1100px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}dialog#tview::backdrop{background:rgba(20,33,42,.45)}
@@ -1682,7 +1682,7 @@ function acctRoute(){
   const A=D.accounting;$('#ptabs').innerHTML='';
   $('#stabs').innerHTML=`<a class="budlink" style="margin-left:0" href="#s=all">\u2039 Financials</a>`;$('#stabs').hidden=false;
   if(!A){$('#app').innerHTML=`<section class="band"><div class="wrap"><h2>Accounting</h2><p class="lead">No accounting file yet: build data-accounting.json and put it in the private data folder.</p></div></section>`+foot();return}
-  const C=A.checks,n=s=>C.filter(c=>c.status===s).length,feedN=A.feeds.reduce((a,f)=>a+f.pending,0),rb=A.recon.filter(r=>r.status!=='ok').length;
+  const C=A.checks,todo=C.filter(c=>c.status==='bad').concat(C.filter(c=>c.status==='warn')),n=s=>C.filter(c=>c.status===s).length,feedN=A.feeds.reduce((a,f)=>a+f.pending,0),rb=A.recon.filter(r=>r.status!=='ok').length;
   const segs=[['checks','Daily checks'],['recon','Reconciliations'],['accr','Accruals'],['pl',`${esc(A.draft.label)} draft P&amp;L`],['how','Routine']];
   XP.acct=()=>({title:'Accounting checks '+A.asOf,el:$('#app'),sheets:[
     {name:'Checks',head:['Status','Company','Area','Check','Value','Detail','Fix'],rows:C.map(c=>[ACST[c.status][1],acCo(c.co),c.area,c.title,typeof c.value==='number'?{v:c.value,f:'money'}:(c.value==null?'':String(c.value)),c.detail,c.fix])},
@@ -1695,6 +1695,9 @@ function acctRoute(){
      <div><span>Bank feed waiting</span><b>${nB(feedN,String(feedN),'ac|feed')}</b><small>${money(A.feeds.reduce((a,f)=>a+f.net,0))} net</small></div>
      <div><span>Reconciliations behind</span><b>${nB(rb,String(rb),'ac|recon',rb?'neg':'')}</b><small>of ${A.recon.length} accounts</small></div>
      <div><span>${esc(A.draft.label)} net income</span><b>${nB(1,money(acNI('MGMT')+acNI('PROP')),'ac|pl')}</b><small><span class="tag">Draft</span> Management + Properties</small></div></div>
+    <h3 class="drh">To reconcile or fix (${todo.length})</h3>
+    <ol class="actodo">${todo.map(c=>{const i=C.indexOf(c);return `<li>${acChip(c.status)} <button class="nb" data-dr="ac|c|${i}">${esc(c.title)}</button> <span class="muted">${esc(acCo(c.co))}</span>${c.link?` <a class="qbl" href="${esc(c.link)}" target="_blank" rel="noopener">Open in QuickBooks \u2197</a>`:''}${c.fix?`<br><span class="small">${esc(c.fix)}</span>`:''}</li>`}).join('')}</ol>
+    <p class="small muted">QuickBooks links open in whichever company you have open there: switch to ${esc(acCo('MGMT'))} or ${esc(acCo('PROP'))} first to match the item.</p>
     <div class="seg" id="acseg">${segs.map(([k,l])=>`<button aria-pressed="${k===ACV}" data-acv="${k}">${l}</button>`).join('')}</div>
     <div id="acbody"></div>
     <p class="small muted">Snapshot built ${esc(A.built.replace('T',' ').replace('Z',' UTC'))}. Books closed through ${esc(Object.entries(A.closed).map(([c,d])=>acCo(c)+' '+d).join(', '))}. Store deposits, store payroll and fee-to-sales checks start when the stores\u2019 QuickBooks are connected.</p></div></section>`+foot();
@@ -1733,7 +1736,7 @@ function acDrill(key){const A=D.accounting,[,k,v]=key.split('|');
   const tbl=(head,rows)=>`<table class="fin dr"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>typeof x==='number'?`<td class="num">${money(x,2)}</td>`:`<td>${esc(x==null?'':x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const feedT=f=>tbl(['Date','Bank description','Amount','QuickBooks suggests','Note'],f.rows.map(r=>[md(r[0]),r[1],r[2],r[3],r[4]]));
   if(k==='c'){const c=A.checks[+v];if(!c)return null;
-    return [c.title,`<p>${acChip(c.status)} ${esc(acCo(c.co))} \u00b7 ${esc(c.area)}</p><p class="lead">${esc(c.detail)}</p>${c.fix?`<p><b>What to do:</b> ${esc(c.fix)}</p>`:''}${c.rows?tbl(c.head,c.rows):''}
+    return [c.title,`<p>${acChip(c.status)} ${esc(acCo(c.co))} \u00b7 ${esc(c.area)}</p><p class="lead">${esc(c.detail)}</p>${c.fix?`<p><b>What to do:</b> ${esc(c.fix)}</p>`:''}${c.link?`<p><a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener">Open in QuickBooks \u2197</a></p>`:''}${c.rows?tbl(c.head,c.rows):''}
       ${c.area==='Bank feed'?A.feeds.filter(f=>c.title.startsWith(f.account+':')&&f.rows.length).map(feedT).join(''):''}`,!!c.rows]}
   if(k==='st')return ['To fix',acCheckList(A.checks.filter(c=>c.status===v))];
   if(k==='feed')return ['Bank feed waiting',A.feeds.filter(f=>f.rows.length).map(f=>`<h3 class="drh">${esc(f.account)} \u00b7 ${esc(acCo(f.co))}</h3>`+feedT(f)).join('')+'<p class="small muted">Nothing here is posted by this app. Categorize or match in QuickBooks, Banking.</p>',true];

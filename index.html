@@ -259,7 +259,7 @@ table.pl tr[hidden]{display:none}
 .mini .card.wide{grid-column:1/-1}
 td.hi{font-weight:700}
 .budlink{margin-left:auto;align-self:center;font-size:14px;color:var(--ink);padding:8px 4px}
-.alerts.ac li{padding:8px 0}.alerts.ac .small{color:var(--mute)}#acseg{margin:14px 0 6px;flex-wrap:wrap}.actodo{margin:6px 0 4px;padding-left:22px}.actodo li{padding:7px 0;border-bottom:1px solid var(--line)}.actodo .small{color:var(--mute)}.qbl{font-size:13px;margin-left:6px;white-space:nowrap}
+.alerts.ac li{padding:8px 0}.alerts.ac .small{color:var(--mute)}#acseg{margin:14px 0 6px;flex-wrap:wrap}.actodo{margin:6px 0 4px;padding-left:22px}.actodo li{padding:7px 0;border-bottom:1px solid var(--line)}.actodo .small{color:var(--mute)}.qbl{font-size:13px;margin-left:6px;white-space:nowrap}.qbst{display:flex;gap:18px;flex-wrap:wrap;align-items:center}.qbt input,.qbt select{font:14px Inter,sans-serif;padding:5px 7px;border:1px solid var(--line);border-radius:6px}code{font-size:12px;word-break:break-all}
 #stabs{display:flex;flex-wrap:wrap}
 dialog#drill.wide{width:min(1180px,96vw)}
 dialog#tview{border:0;border-radius:12px;padding:0;width:min(1100px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}dialog#tview::backdrop{background:rgba(20,33,42,.45)}
@@ -1683,20 +1683,20 @@ function acctRoute(){
   $('#stabs').innerHTML=`<a class="budlink" style="margin-left:0" href="#s=all">\u2039 Financials</a>`;$('#stabs').hidden=false;
   if(!A){$('#app').innerHTML=`<section class="band"><div class="wrap"><h2>Accounting</h2><p class="lead">No accounting file yet: build data-accounting.json and put it in the private data folder.</p></div></section>`+foot();return}
   const C=A.checks,todo=C.filter(c=>c.status==='bad').concat(C.filter(c=>c.status==='warn')),n=s=>C.filter(c=>c.status===s).length,feedN=A.feeds.reduce((a,f)=>a+f.pending,0),rb=A.recon.filter(r=>r.status!=='ok').length;
-  const segs=[['checks','Daily checks'],['recon','Reconciliations'],['accr','Accruals'],['pl',`${esc(A.draft.label)} draft P&amp;L`],['how','Routine']];
+  const segs=[['checks','Daily checks'],['fix','Recode'],['recon','Reconciliations'],['accr','Accruals'],['pl',`${esc(A.draft.label)} draft P&amp;L`],['how','Routine']];
   XP.acct=()=>({title:'Accounting checks '+A.asOf,el:$('#app'),sheets:[
     {name:'Checks',head:['Status','Company','Area','Check','Value','Detail','Fix'],rows:C.map(c=>[ACST[c.status][1],acCo(c.co),c.area,c.title,typeof c.value==='number'?{v:c.value,f:'money'}:(c.value==null?'':String(c.value)),c.detail,c.fix])},
     {name:'Bank feed',head:['Company','Account','Date','Description','Amount','Suggested','Note'],rows:A.feeds.flatMap(f=>f.rows.map(r=>[acCo(f.co),f.account,r[0],r[1],{v:r[2],f:'money'},r[3],r[4]]))},
     {name:'Reconciliations',head:['Company','Account','Type','Balance','Reconciled through','Days','Status','Note'],rows:A.recon.map(r=>[acCo(r.co),r.account,r.type,{v:r.balance,f:'money'},r.last||'never',r.age==null?'':r.age,ACST[r.status][1],r.note])}]});
   $('#app').innerHTML=`<section class="band"><div class="wrap" id="acw">
     <header class="dh"><div class="dht"><h2>Accounting</h2>${xpBtn('acct')}</div><span class="muted">Management and Properties \u00b7 QuickBooks as of ${md(A.asOf)} \u00b7 owners only</span></header>
-    <p class="lead">What a bookkeeper clears to keep the books right: bank feeds, deposits, uncoded and clearing accounts, payroll, reconciliations, intercompany, accruals and the period close. Read only: fixes are made in QuickBooks.</p>
+    <p class="lead">What a bookkeeper clears to keep the books right: bank feeds, deposits, uncoded and clearing accounts, payroll, reconciliations, intercompany, accruals and the period close. Recode lines on the Recode tab and they save to QuickBooks; everything else links to the place in QuickBooks to fix it.</p>
     <div class="kpis"><div><span>To fix</span><b>${nB(n('bad'),String(n('bad')),'ac|st|bad',n('bad')?'neg':'')}</b><small>${n('warn')} more to look at</small></div>
      <div><span>Bank feed waiting</span><b>${nB(feedN,String(feedN),'ac|feed')}</b><small>${money(A.feeds.reduce((a,f)=>a+f.net,0))} net</small></div>
      <div><span>Reconciliations behind</span><b>${nB(rb,String(rb),'ac|recon',rb?'neg':'')}</b><small>of ${A.recon.length} accounts</small></div>
      <div><span>${esc(A.draft.label)} net income</span><b>${nB(1,money(acNI('MGMT')+acNI('PROP')),'ac|pl')}</b><small><span class="tag">Draft</span> Management + Properties</small></div></div>
     <h3 class="drh">To reconcile or fix (${todo.length})</h3>
-    <ol class="actodo">${todo.map(c=>{const i=C.indexOf(c);return `<li>${acChip(c.status)} <button class="nb" data-dr="ac|c|${i}">${esc(c.title)}</button> <span class="muted">${esc(acCo(c.co))}</span>${c.link?` <a class="qbl" href="${esc(c.link)}" target="_blank" rel="noopener">Open in QuickBooks \u2197</a>`:''}${c.fix?`<br><span class="small">${esc(c.fix)}</span>`:''}</li>`}).join('')}</ol>
+    <ol class="actodo">${todo.map(c=>{const i=C.indexOf(c);return `<li>${acChip(c.status)} <button class="nb" data-dr="ac|c|${i}">${esc(c.title)}</button> <span class="muted">${esc(acCo(c.co))}</span>${c.recode?` <button class="nb qbl" data-acrec="${c.recode}">Recode here</button>`:''}${c.link?` <a class="qbl" href="${esc(c.link)}" target="_blank" rel="noopener">Open in QuickBooks \u2197</a>`:''}${c.fix?`<br><span class="small">${esc(c.fix)}</span>`:''}</li>`}).join('')}</ol>
     <p class="small muted">QuickBooks links open in whichever company you have open there: switch to ${esc(acCo('MGMT'))} or ${esc(acCo('PROP'))} first to match the item.</p>
     <div class="seg" id="acseg">${segs.map(([k,l])=>`<button aria-pressed="${k===ACV}" data-acv="${k}">${l}</button>`).join('')}</div>
     <div id="acbody"></div>
@@ -1713,6 +1713,7 @@ function acBody(){const A=D.accounting,el=$('#acbody');if(!el)return;
   if(ACV==='checks'){const areas=[...new Set(A.checks.map(c=>c.area))];
     el.innerHTML=`<div class="dgrid"><div>${areas.slice(0,Math.ceil(areas.length/2)).map(a=>`<h3 class="drh">${esc(a)}</h3>`+acCheckList(A.checks.filter(c=>c.area===a).sort((x,y)=>ord[x.status]-ord[y.status]))).join('')}</div>
       <div>${areas.slice(Math.ceil(areas.length/2)).map(a=>`<h3 class="drh">${esc(a)}</h3>`+acCheckList(A.checks.filter(c=>c.area===a).sort((x,y)=>ord[x.status]-ord[y.status]))).join('')}</div></div>`}
+  else if(ACV==='fix'){qbPanel(el);return}
   else if(ACV==='recon'){
     el.innerHTML=`<div class="tblwrap"><table class="fin dr"><thead><tr><th>Account</th><th>Company</th><th>Balance</th><th>Reconciled through</th><th>Status</th></tr></thead><tbody>
       ${A.recon.slice().sort((x,y)=>ord[x.status]-ord[y.status]||(y.age||9e9)-(x.age||9e9)).map(r=>`<tr><td>${esc(r.account)}<br><span class="small muted">${esc(r.type)}${r.note?' \u00b7 '+esc(r.note):''}</span></td><td>${esc(acCo(r.co))}</td><td class="num">${money(r.balance,2)}</td><td class="num">${r.last?esc(r.last)+` <span class="muted">(${r.age} days)</span>`:'never'}</td><td>${acChip(r.status)}</td></tr>`).join('')}</tbody></table></div>
@@ -1744,6 +1745,75 @@ function acDrill(key){const A=D.accounting,[,k,v]=key.split('|');
   if(k==='recon'){ACV='recon';acBody();document.querySelectorAll('#acseg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.acv==='recon'));return null}
   if(k==='pl'){ACV='pl';acBody();document.querySelectorAll('#acseg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.acv==='pl'));return null}
   return null}
+
+/* ---------- Accounting, Recode tab: recode lines and save straight to QuickBooks (Qbo.gs; owners only) ---------- */
+const qbRun=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(e instanceof Error?e:new Error(String(e&&e.message||e))))[fn](localStorage.getItem(SK),...a));
+const QB={st:null,lists:{},rows:null,src:'ama',co:'MGMT',acct:'',start:'',end:'',log:null,busy:false};
+const QBLINK={'Expense':'expense','Cash Expense':'expense','Credit Card Expense':'expense','Check':'check','Credit Card Credit':'creditcardcredit','Bill':'bill','Vendor Credit':'vendorcredit','Deposit':'deposit','Journal Entry':'journal'};
+function qbSrc(){const A=D.accounting;
+  if(QB.src==='ama')return {co:'MGMT',src:{account:'218'},start:A.asOf.slice(0,4)==='2027'?'2026-01-01':A.asOf.slice(0,4)+'-01-01',end:A.asOf,label:'Ask my Accountant, Management, this year'};
+  if(QB.src==='noclass')return {co:'PROP',src:{noclass:true},start:A.draft.start,end:A.draft.end,label:'Properties lines with no property, '+A.draft.label};
+  return {co:QB.co,src:QB.acct?{account:QB.acct}:null,start:QB.start||A.draft.start,end:QB.end||A.asOf,label:'One account'}}
+function qbPanel(el){
+  el.innerHTML='<p class="msg">Checking the QuickBooks connection\u2026</p>';
+  qbRun('qboStatus').then(s=>{QB.st=s;qbDraw(el)}).catch(e=>{el.innerHTML=`<p class="msg">${esc(e.message)}</p>`})}
+function qbDraw(el){const s=QB.st,A=D.accounting;if(!el)return;
+  if(!s.setup){el.innerHTML=`<h3 class="drh">Connect QuickBooks</h3><ol class="actodo">
+    <li>At <a href="https://developer.intuit.com/app/developer/dashboard" target="_blank" rel="noopener">developer.intuit.com</a>, create an app for QuickBooks Online with the Accounting scope.</li>
+    <li>In the app\u2019s Production settings, add this Redirect URI exactly: <code>${esc(s.redirect)}</code></li>
+    <li>In the script editor, Project Settings, Script properties, add <b>QBO_CLIENT_ID</b> and <b>QBO_CLIENT_SECRET</b> from the app\u2019s production keys. Don\u2019t paste them anywhere else.</li>
+    <li>Reload this page and connect each company here.</li></ol>`;return}
+  const S=qbSrc(),cst=co=>{const c=s.cos[co]||{};return `${esc(acCo(co))}: ${c.connected?`<span class="chip ok">connected</span> <span class="muted small">until ${md(c.until)}</span> <button class="btn ghost" data-qb="con|${co}">Reconnect</button>`:`<span class="chip bad">not connected</span> <button class="btn" data-qb="con|${co}">Connect</button>`}`};
+  const lists=QB.lists[S.co];
+  el.innerHTML=`<p class="qbst">${cst('MGMT')} &nbsp; ${cst('PROP')}</p>
+   <p class="lead">Change the account or property on a line and it saves straight to QuickBooks. Amounts never change, and every change is logged below with an Undo. Bank feed items can\u2019t be categorized this way: do those in QuickBooks Banking.</p>
+   <div class="seg" style="margin:6px 0 10px;flex-wrap:wrap">${[['ama','Ask my Accountant'],['noclass','No property'],['acct','Any account']].map(([k,l])=>`<button aria-pressed="${QB.src===k}" data-qb="src|${k}">${l}</button>`).join('')}</div>
+   ${QB.src==='acct'?`<p><select data-qb="co">${['MGMT','PROP'].map(c=>`<option value="${c}"${c===QB.co?' selected':''}>${esc(acCo(c))}</option>`).join('')}</select>
+     <select data-qb="acct"><option value="">${lists?'Pick an account':'Loading accounts\u2026'}</option>${(lists?lists.acc:[]).map(a=>`<option value="${esc(a.id)}"${a.id===QB.acct?' selected':''}>${esc(a.n)}</option>`).join('')}</select>
+     <input type="date" data-qb="start" value="${esc(S.start)}"> to <input type="date" data-qb="end" value="${esc(S.end)}"></p>`:''}
+   <p><button class="btn" data-qb="load"${(s.cos[S.co]||{}).connected?'':' disabled'}>Load from QuickBooks</button> <span class="muted small">${esc(S.label)}, ${md(S.start)}/${S.start.slice(2,4)} to ${md(S.end)}/${S.end.slice(2,4)}${(s.cos[S.co]||{}).connected?'':' \u00b7 connect '+esc(acCo(S.co))+' first'}</span></p>
+   <div id="qbrows">${QB.rows?qbRows(S):''}</div>
+   <h3 class="drh">Changes made from this site</h3><div id="qblog"><p class="small muted">Loading\u2026</p></div>`;
+  if(QB.src==='acct'&&!lists&&(s.cos[S.co]||{}).connected)qbLists(S.co).then(()=>qbDraw(el)).catch(e=>qbMsg(e));
+  qbLog();
+}
+function qbLists(co){return QB.lists[co]?Promise.resolve(QB.lists[co]):qbRun('qboLists',co).then(L=>QB.lists[co]=L)}
+function qbMsg(e){const b=$('#qbrows');if(b)b.insertAdjacentHTML('afterbegin',`<p class="msg">${esc(e.message||e)}</p>`)}
+function qbRows(S){const R=QB.rows.rows,L=QB.lists[S.co]||{acc:[],cls:[]},prop=S.co==='PROP';
+  if(!R.length)return '<p class="msg">Nothing to recode here. \u2705</p>';
+  const tot=R.reduce((a,r)=>a+r.amt,0);
+  return `<datalist id="qbacc">${L.acc.filter(a=>a.ok).map(a=>`<option value="${esc(a.n)}">`).join('')}</datalist>
+   <p class="small muted">${R.length} lines, ${money(tot,2)}${QB.rows.more?' (first 500 shown)':''}. Type to search accounts.</p>
+   <div class="tblwrap"><table class="fin dr qbt"><thead><tr><th>Date</th><th>Transaction</th><th>Payee and memo</th><th>Amount</th><th>Now</th><th>New account</th>${prop?'<th>Property</th>':''}<th></th></tr></thead><tbody>
+   ${R.map((r,i)=>`<tr data-i="${i}"><td>${md(r.d)}</td><td>${QBLINK[r.ty]&&r.id?`<a href="https://qbo.intuit.com/app/${QBLINK[r.ty]}?txnId=${esc(r.id)}" target="_blank" rel="noopener">${esc(r.ty)} ${esc(r.num||'')}</a>`:esc(r.ty+' '+(r.num||''))}</td>
+     <td>${esc(r.who||'')}<br><span class="small muted">${esc(r.memo||'')}</span></td><td class="num">${money(r.amt,2)}</td><td>${esc(r.acct.n)}${r.cls?`<br><span class="small muted">${esc(r.cls)}</span>`:''}</td>
+     ${r.saved?`<td colspan="${prop?3:2}"><span class="chip ok">Saved</span> ${esc(r.saved.after.acct?r.saved.after.acct.n:'')}${r.saved.after.cls?' \u00b7 '+esc(r.saved.after.cls.n):''}</td>`:
+     !r.ok?`<td colspan="${prop?3:2}" class="small muted">Can\u2019t recode a ${esc(r.ty||'line')} here: open it in QuickBooks.</td>`:
+     `<td><input list="qbacc" data-qa="${i}" placeholder="Keep ${esc(r.acct.n.replace(/^\d+\s/,''))}" style="min-width:220px"></td>${prop?`<td><select data-qc="${i}"><option value="">Keep${r.cls?'':' (none)'}</option>${L.cls.map(c=>`<option value="${esc(c.id)}">${esc(c.n)}</option>`).join('')}</select></td>`:''}<td><button class="btn" data-qb="save|${i}">Save</button></td>`}</tr>`).join('')}</tbody></table></div>`}
+function qbLog(){qbRun('qboChanges').then(L=>{QB.log=L;const el=$('#qblog');if(!el)return;
+  el.innerHTML=L.length?`<table class="fin dr"><tbody>${L.slice(0,30).map(x=>`<tr><td>${esc(x.t.slice(5,16).replace('T',' '))}<br><span class="small muted">${esc(x.who)}</span></td><td>${esc(acCo(x.co))} \u00b7 ${esc(x.ty)} ${esc(x.id)}<br><span class="small muted">${esc(x.payee||'')} ${money(x.amt,2)}</span></td>
+    <td>${esc(x.before.acct?x.before.acct.n:'')}${x.before.cls?' \u00b7 '+esc(x.before.cls.n):''} \u2192 ${esc(x.after.acct?x.after.acct.n:'')}${x.after.cls?' \u00b7 '+esc(x.after.cls.n):''}</td>
+    <td>${x.undone?'<span class="chip">undone</span>':/^Undo of/.test(x.note||'')?'<span class="chip">undo</span>':`<button class="btn ghost" data-qb="undo|${esc(x.t)}">Undo</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">None yet.</p>'}).catch(e=>{const el=$('#qblog');if(el)el.innerHTML=`<p class="small muted">${esc(e.message)}</p>`})}
+document.addEventListener('change',e=>{const t=e.target.closest('[data-qb]');if(!t||!$('#acbody'))return;const k=t.dataset.qb;
+  if(k==='co'){QB.co=t.value;QB.acct='';QB.rows=null;qbDraw($('#acbody'))}else if(k==='acct')QB.acct=t.value;else if(k==='start')QB.start=t.value;else if(k==='end')QB.end=t.value});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-qb]');if(!b||!$('#acbody'))return;e.preventDefault();
+  const [k,v]=b.dataset.qb.split('|'),el=$('#acbody');
+  if(k==='con'){const w=window.open('about:blank','_blank');qbRun('qboConnectUrl',v).then(u=>{if(w)w.location=u;else location.href=u;
+      el.insertAdjacentHTML('afterbegin','<p class="msg">Finish signing in to Intuit in the new tab (pick '+esc(acCo(v))+'), then come back and reload this page.</p>')}).catch(x=>{if(w)w.close();qbMsg(x)});return}
+  if(k==='src'){QB.src=v;QB.rows=null;qbDraw(el);return}
+  if(k==='load'){const S=qbSrc();if(!S.src){qbMsg('Pick an account.');return}b.disabled=true;b.textContent='Loading\u2026';
+    Promise.all([qbLists(S.co),qbRun('qboLines',S.co,S.src,S.start,S.end)]).then(([,R])=>{QB.rows=R;qbDraw(el)}).catch(x=>{b.disabled=false;b.textContent='Load from QuickBooks';qbMsg(x)});return}
+  if(k==='save'){const S=qbSrc(),r=QB.rows.rows[+v],L=QB.lists[S.co],inp=el.querySelector(`[data-qa="${v}"]`),sel=el.querySelector(`[data-qc="${v}"]`);
+    const nm=inp&&inp.value.trim(),to=nm?L.acc.find(a=>a.n===nm&&a.ok):null,toCls=sel&&sel.value?sel.value:null;
+    if(nm&&!to){qbMsg('Pick an account from the list (banks, cards, receivables and payables can\u2019t be used).');return}
+    if(!to&&!toCls){qbMsg('Pick a new account'+(sel?' or property':'')+' first.');return}
+    b.disabled=true;b.textContent='Saving\u2026';
+    qbRun('qboRecode',S.co,{ty:r.ty,id:r.id,amt:r.amt,from:r.acct.id,to:to?to.id:null,toCls}).then(x=>{r.saved=x;qbDraw(el)}).catch(x=>{b.disabled=false;b.textContent='Save';qbMsg(x)});return}
+  if(k==='undo'){if(!confirm('Put this line back the way it was in QuickBooks?'))return;b.disabled=true;
+    qbRun('qboUndo',v).then(()=>qbLog()).catch(x=>{b.disabled=false;qbMsg(x)});return}
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-acrec]');if(!b)return;e.preventDefault();QB.src=b.dataset.acrec;QB.rows=null;ACV='fix';
+  document.querySelectorAll('#acseg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.acv==='fix'));closeDrill();acBody();const s=$('#acseg');if(s)s.scrollIntoView({behavior:'smooth'})});
 /* ---------- statements: P&L / balance sheet / cash flow, with categories that fold open and closed ---------- */
 // A heading opens a category; the "Total ..." line that matches it closes it. Closed, the heading shows the total.
 const fnorm=s=>String(s).toLowerCase().replace(/^total( for)?\s+/,'').replace(/\bhourly\b/g,'').replace(/[^a-z0-9&/ ]/g,'')

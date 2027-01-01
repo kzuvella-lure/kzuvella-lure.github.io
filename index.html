@@ -1603,9 +1603,7 @@ function cfCard(el){
 // 13-week cash forecast (owners only; data-forecast.json in the private data folder)
 const fdate=d=>{const [y,m,dd]=d.split('-');return `${+m}/${+dd}`};
 function fcKpi(){const F=D.forecast;if(!F)return `<div><span>Cash forecast \u00b7 13-wk low</span><b>\u2014</b><small>no forecast file yet</small></div>`;
-  const mg=F.weeks.reduce((a,w)=>w.ent.MGMT[3]<a.ent.MGMT[3]?w:a,F.weeks[0]);
-  return `<div><span>Cash forecast \u00b7 13-wk low</span><b class="${cls(F.low.total)}">${nB(F.low.total,money(F.low.total),'fc|all',cls(F.low.total))}</b><small>Thu ${fdate(F.low.end)} \u00b7 Management low ${money(mg.ent.MGMT[3])} on ${fdate(mg.end)}${fcConfLine(F)}</small></div>`}
-function fcConfLine(F){const c=F.confidence;if(!c)return '';const r=c.rows[0];return `<br>${nB(0,`Confidence: stores within 10% ${r.w10} of ${r.n} periods`,'fc|conf','')}`}
+  return `<div><span>Cash forecast \u00b7 13-wk low</span><b class="${cls(F.low.total)}">${nB(F.low.total,money(F.low.total),'fc|all',cls(F.low.total))}</b><small>${nB(0,'click for details','fc|all','')}</small></div>`}
 const fcPct=x=>(Math.round(x*1000)/10)+'%';
 function fcDrill(key){const F=D.forecast;if(!F)return null;const [,k,v]=key.split('|'),N=F.names,E=F.ents;
   if(key==='fc|all'){const low=F.low.end,mgLow=Math.min(...F.weeks.map(w=>w.ent.MGMT[3]));
